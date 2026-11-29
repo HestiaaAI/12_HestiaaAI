@@ -1,46 +1,43 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Groceries | Hestia{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/grocery-polish.css' %}?v=header3">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
 <section class="demo-page grocery-home">
-    <header class="demo-heading demo-panel grocery-header">
-        <div><p class="demo-kicker">{{ workspace.name }}</p><h1>Groceries</h1>
-        <p>Keep track of what’s in stock and what needs using soon.</p></div>
-        <div class="demo-actions grocery-entry" aria-label="Add groceries">
-            <a class="demo-button" href="{% url 'groceries:receipt-split' workspace.pk %}">Scan receipt</a>
-            <a class="grocery-secondary" href="{% url 'groceries:add' workspace.pk %}">Add groceries</a>
-        </div>
-    </header>
-    {% include "inventory/workspace_switcher.html" %}
+{% include 'tab_header.html' with tab_title='Groceries' tab_subtitle='Keep track of what is in stock and what needs using soon.' %}<div class="demo-actions grocery-entry grocery-page-actions"><a class="demo-button" href="{% url 'groceries:shopping' workspace.pk %}">📝 Shopping lists</a><a class="grocery-secondary" href="{% url 'groceries:receipt-split' workspace.pk %}">Scan receipt</a><a class="grocery-secondary" href="{% url 'groceries:add' workspace.pk %}">Add groceries</a></div>
     {% if overdue or soon %}
-    <section class="demo-panel demo-peach" aria-labelledby="expiry-heading">
-        <h2 id="expiry-heading">Use soon</h2>
-        {% if overdue %}<p><strong>Past the saved use-by date</strong> · {% for batch in overdue %}{{ batch.name }} · {% include "inventory/use_by.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        {% if soon %}<p><strong>Due within {{ soon_days }} days</strong> · {% for batch in soon %}{{ batch.name }} · {% include "inventory/use_by.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    <section class="demo-panel demo-peach grocery-use-soon" aria-labelledby="expiry-heading">
+        <div class="use-soon-heading"><span class="use-soon-icon" aria-hidden="true">⏰</span><div><h2 id="expiry-heading">Use soon</h2><p>Check these before your next meal or shopping trip.</p></div></div>
+        <ul class="use-soon-items">
+        {% for batch in overdue %}<li class="use-soon-item overdue"><div><strong>{{ batch.name }}</strong><span class="use-soon-status">Past saved date</span></div><p>{% include "inventory/use_by.html" %}</p><a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Check item <span aria-hidden="true">→</span></a></li>{% endfor %}
+        {% for batch in soon %}<li class="use-soon-item"><div><strong>{{ batch.name }}</strong><span class="use-soon-status">Due within {{ soon_days }} days</span></div><p>{% include "inventory/use_by.html" %}</p><a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Check item <span aria-hidden="true">→</span></a></li>{% endfor %}
+        </ul>
     </section>
     {% endif %}
     <section aria-labelledby="stock-heading">
-        <div class="demo-section-heading"><h2 id="stock-heading">In stock</h2>
+        <div class="demo-section-heading"><div class="stock-section-title"><h2 id="stock-heading">In stock</h2><p>Your little pantry, all accounted for.</p></div>
             <nav class="demo-filters" aria-label="Storage filters">
                 <a href="{% url 'groceries:workspace' workspace.pk %}" {% if not storage %}aria-current="page"{% endif %}>All</a>
                 {% for value, label in storage_choices %}<a href="?storage={{ value }}" {% if storage == value %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
             </nav>
-            <a class="grocery-list-link" href="{% url 'groceries:shopping' workspace.pk %}">Shopping lists</a>
         </div>
         <div class="demo-grid">
         {% for group in stock_groups %}
             {% with first=group.first %}
-            <article class="demo-panel demo-batch">
-                <p class="demo-kicker">{{ first.get_storage_display }}</p>
-                <h3>{{ first.name }}</h3>
-                <p>{{ group.quantity|floatformat:"-3" }} {{ first.unit }} in stock · {% if first.expires_on %}Next use by {% endif %}{% include "inventory/use_by.html" with batch=first %}</p>
+            <article class="demo-panel demo-batch stock-{{ first.storage }}">
+                <div class="stock-card-top"><span class="stock-symbol" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">{% if first.storage == 'fridge' %}<rect x="15" y="6" width="34" height="51" rx="7" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="2.5"/><path d="M16 25h32M23 15v5M23 34v10M22 58v3M43 58v3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m37 12 2 3-2 3-2-3z" fill="currentColor"/>{% elif first.storage == 'freezer' %}<path d="M32 7v50M10 19l44 26M10 45l44-26M25 12l7 7 7-7M25 52l7-7 7 7M11 27l10-3-2-10M45 50l-2-10 10-3M12 37l10 3-3 10M45 14l-3 10 10 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>{% else %}<path d="M20 17h25l3 35c0 4-31 4-31 0z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2.5"/><rect x="17" y="9" width="30" height="9" rx="3" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2"/><rect x="22" y="29" width="20" height="15" rx="5" fill="#fffdf0"/><path d="M32 40V30m0 5-4-3m4 6 4-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>{% endif %}</svg></span><p class="demo-kicker">{{ first.get_storage_display }}</p><span class="stock-batch-count">{{ group.batches|length }} batch{{ group.batches|length|pluralize:"es" }}</span></div>
+                <h3>{{ first.name|lower|capfirst }}</h3>
+                <div class="grocery-stock-meta"><p class="grocery-quantity"><strong>{{ group.quantity|floatformat:"-3" }}</strong> {{ first.unit }} in stock</p><p class="grocery-date"><span>Use by</span>{% include "inventory/use_by.html" with batch=first %}</p></div>
+                <form class="stock-used-one" method="post" action="{% url 'groceries:consume' workspace.pk first.pk %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ group.revision }}"><input type="hidden" name="quantity" value="1"><button type="submit" {% if group.quantity < 1 %}disabled{% endif %}>✓ Used one {{ first.unit }}</button><small>Uses the earliest saved date first</small></form>
                 <details class="grocery-batch-details">
-                    <summary>Manage {{ group.batches|length }} batch{{ group.batches|length|pluralize:"es" }}</summary>
+                    <summary>View &amp; manage stock</summary>
                 <form class="demo-form grocery-consume" method="post" action="{% url 'groceries:consume' workspace.pk first.pk %}">
                     {% csrf_token %}
                     <input type="hidden" name="revision" value="{{ group.revision }}">
                     <label for="consume-{{ first.pk }}">Quantity used ({{ first.unit }})</label>
                     <input id="consume-{{ first.pk }}" name="quantity" type="number" min="0.001" step="0.001" required>
+                    <label for="batch-choice-{{ first.pk }}">Take from</label><select id="batch-choice-{{ first.pk }}" name="batch"><option value="">Earliest use-by date first</option>{% for batch in group.batches %}<option value="{{ batch.pk }}">Batch {{ forloop.counter }} · {{ batch.quantity|floatformat:"-3" }} {{ batch.unit }} · {% if batch.expires_on %}{{ batch.expires_on|date:"M j, Y" }}{% else %}No saved date{% endif %}</option>{% endfor %}</select>
                     <button class="demo-button" type="submit">Record use</button>
                 </form>
                     <ul>

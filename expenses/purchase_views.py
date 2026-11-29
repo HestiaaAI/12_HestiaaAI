@@ -23,6 +23,16 @@ from .purchase_forms import PurchaseItemForm,JoinPurchaseForm,ReceiptInputFormSe
 def purchase_list(request,workspace_id,list_id=None):
     actor=membership(request,workspace_id)
     shopping_list = get_object_or_404(visible_lists(actor=actor).select_related("circle"), pk=list_id) if list_id else None
+    if request.method == 'GET' and request.GET.get('mode') == 'shop':
+        from .shopping_sections import shopping_sections
+        lists = list(visible_lists(actor=actor).select_related('circle'))
+        chosen = request.GET.getlist('lists')
+        selected_ids = {entry.pk for entry in lists if (str(entry.pk) in chosen if chosen else (entry.pk == shopping_list.pk if shopping_list else entry.is_default))}
+        if chosen and set(chosen) - {str(entry.pk) for entry in lists}:
+            raise Http404
+        items = visible_items(actor=actor).filter(list_id__in=selected_ids, state='open').select_related('list').prefetch_related('claims__member').order_by('name', 'pk')
+        departments, cart = shopping_sections(items)
+        return render(request, 'expenses/shopping_mode.html', {**page_context(actor), 'shopping_list': shopping_list, 'shop_lists': lists, 'selected_ids': selected_ids, 'departments': departments, 'cart': cart, 'remaining': sum(len(g['rows']) for g in departments)})
     form=PurchaseItemForm(request.POST if request.method=='POST' else None)
     if request.method=='POST' and form.is_valid():
         try:create_item(actor,**form.cleaned_data,purchase_list=shopping_list,audience=request.POST.get("audience", "") if shopping_list else None)

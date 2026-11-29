@@ -96,6 +96,27 @@ class GroceryWorkflowTests(GroceryTestCase):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.post(self.url("consume", later), data).status_code, 404)
 
+    def test_choose_later_batch_preserves_older_quantity_and_date(self):
+        self.client.force_login(self.owner)
+        early_day = self.today + timedelta(days=1)
+        later_day = self.today + timedelta(days=8)
+        self.add(early_day, "2")
+        self.add(later_day, "3")
+        early, later = GroceryBatch.objects.order_by("expires_on")
+        group = self.client.get(self.url("workspace")).context["stock_groups"][0]
+        data = {"quantity": "1", "revision": group.revision, "batch": later.pk}
+        self.client.post(self.url("consume", early), data)
+        early.refresh_from_db(); later.refresh_from_db()
+        self.assertEqual((early.quantity, early.expires_on), (2, early_day))
+        self.assertEqual((later.quantity, later.expires_on), (2, later_day))
+        self.client.post(self.url("consume", early), data)
+        later.refresh_from_db()
+        self.assertEqual(later.quantity, 2)
+        group = self.client.get(self.url("workspace")).context["stock_groups"][0]
+        self.client.post(self.url("consume", early), {"quantity": "1", "revision": group.revision, "batch": 999999})
+        early.refresh_from_db(); later.refresh_from_db()
+        self.assertEqual((early.quantity, later.quantity), (2, 2))
+
     @patch("inventory.grocery_ai.meal_idea", return_value="Use the milk to make pancakes.")
     def test_suggestion_is_explicitly_approved_and_private(self, model):
         self.client.force_login(self.owner)

@@ -151,9 +151,13 @@ def consume_group(request, workspace_id, batch_id):
             quantity = form.cleaned_data["quantity"]
             if group is None or group.revision != form.cleaned_data["revision"]:
                 messages.error(request, "Stock changed. Review the updated batches before trying again.")
-            elif quantity > group.quantity:
+            elif form.cleaned_data['batch'] and not any(b.pk == form.cleaned_data['batch'] for b in group.batches):
+                messages.error(request, "Choose a batch from this product’s current stock.")
+            elif quantity > (next(b.quantity for b in group.batches if b.pk == form.cleaned_data['batch']) if form.cleaned_data['batch'] else group.quantity):
                 messages.error(request, "Enter a quantity no greater than what is in stock.")
             else:
+                if form.cleaned_data["batch"]:
+                    group.batches = [b for b in group.batches if b.pk == form.cleaned_data["batch"]]
                 consume_stock(group, quantity)
                 messages.success(request, f"Recorded consumption for {group.first.name}.")
     else:

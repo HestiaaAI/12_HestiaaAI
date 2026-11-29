@@ -192,3 +192,72 @@ class SharingCircle(models.Model):
                 name="restricted_circle_requires_creator",
             ),
         ]
+
+
+class HouseEvent(models.Model):
+    class Kind(models.TextChoices):
+        GUESTS = 'guests', 'Guests staying over'
+        PARTY = 'party', 'Party / gathering'
+        QUIET = 'quiet', 'Quiet hours'
+        MAINTENANCE = 'maintenance', 'Maintenance visit'
+        AWAY = 'away', 'Out of town'
+        OTHER = 'other', 'Other'
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name='calendar_events')
+    created_by = models.ForeignKey(Membership, on_delete=models.SET_NULL, null=True, related_name='calendar_events')
+    title = models.CharField(max_length=120)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    location = models.CharField(max_length=160, blank=True)
+    notes = models.TextField(max_length=2000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['starts_at', 'pk']
+        constraints = [models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='house_event_positive_duration')]
+        indexes = [models.Index(fields=['workspace', 'starts_at'], name='house_event_start_idx')]
+
+
+class HouseRule(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    title = models.CharField(max_length=100)
+    body = models.TextField(max_length=2000)
+    version = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class RuleAcknowledgment(models.Model):
+    rule = models.ForeignKey(HouseRule, on_delete=models.CASCADE)
+    member = models.ForeignKey(Membership, on_delete=models.CASCADE)
+    version = models.PositiveIntegerField()
+    acknowledged_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['rule', 'member'], name='one_rule_ack_per_member')]
+
+
+class HouseStatus(models.Model):
+    member = models.OneToOneField(Membership, on_delete=models.CASCADE)
+    message = models.CharField(max_length=160)
+    visibility = models.CharField(max_length=10, choices=SharingCircle.Visibility.choices)
+    readers = models.ManyToManyField(Membership, related_name='shared_house_statuses', blank=True)
+    expires_at = models.DateTimeField()
+
+
+class GuestConcern(models.Model):
+    event = models.ForeignKey(HouseEvent, on_delete=models.CASCADE)
+    member = models.ForeignKey(Membership, on_delete=models.CASCADE)
+    message = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class HouseHelpOffer(models.Model):
+    offered_by = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name='house_help_offered')
+    recipient = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name='house_help_received')
+    event = models.ForeignKey(HouseEvent, on_delete=models.CASCADE, null=True, blank=True)
+    occurrence = models.ForeignKey('workflows.TaskOccurrence', on_delete=models.CASCADE, null=True, blank=True)
+    assignment_id_snapshot = models.PositiveIntegerField(null=True, blank=True)
+    message = models.CharField(max_length=240)
+    state = models.CharField(max_length=10, choices=[('pending','Pending'),('accepted','Accepted'),('declined','Declined')], default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)

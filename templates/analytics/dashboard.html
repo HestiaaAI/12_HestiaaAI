@@ -2,10 +2,11 @@
 {% load static %}
 {% block title %}AI Analytics | Hestia{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/ai-analytics.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
-<section class="ai-monitor">
+{% include 'tab_header.html' with tab_title='AI Analytics' tab_subtitle='A clear view of performance, usage and cost.' %}<section class="ai-monitor">
 <header class="monitor-head">
-<div><h1>AI Analytics</h1><p>Simulated requests · {{ start|date:"M j" }}–{{ end|date:"M j, Y" }}</p></div>
+<div><p>Simulated requests · {{ start|date:"M j" }}–{{ end|date:"M j, Y" }}</p></div>
 <nav aria-label="Reporting window"><a href="?days=7" {% if days == 7 %}aria-current="true"{% endif %}>Last 7 days</a><a href="?days=30" {% if days == 30 %}aria-current="true"{% endif %}>Last 30 days</a></nav>
 </header>
 <dl class="monitor-summary">

@@ -1,11 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Ask Hestia | Hestia{% endblock %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
-<header class="page-header">
-    <span class="eyebrow">Household handbook</span>
-    <h1>Ask Hestia</h1>
-    <p>Ask about chores, shopping, inventory, maintenance, or preparing for guests.</p>
-</header>
+{% include 'tab_header.html' with tab_title='Ask Hestia' tab_subtitle='A little help with everyday household questions.' %}
 
 <section class="task-card">
     <form method="post" action="{% url 'ask-hestia' %}">

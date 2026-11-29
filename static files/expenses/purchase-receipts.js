@@ -69,7 +69,7 @@ if(data){
    const group=cards.filter(card=>card.dataset.receipt===number).sort((a,b)=>Number(a.querySelector('[name$="-line_id"]').value)-Number(b.querySelector('[name$="-line_id"]').value)),prices=group.map(card=>{let value=card.querySelector('[name$="-amount"]').value;return /^\d+(\.\d{1,2})?$/.test(value)?Math.round(Number(value)*100):NaN}),subtotal=prices.reduce((a,b)=>a+b,0),valid=prices.every(n=>Number.isFinite(n)&&n>0)&&subtotal+receipt.tax_cents-receipt.discount_cents===receipt.total_cents;
    const final=valid?allocate(receipt.total_cents,prices):[];
    group.forEach((card,index)=>{
-    const entry=candidates[card.querySelector('select').value],preview=card.querySelector('[data-line-preview]');
+    const entry=candidates[card.querySelector('select[name$="-item"]').value],preview=card.querySelector('[data-line-preview]');
     if(!valid){preview.textContent='These receipt lines + tax − discount must equal '+money(receipt.total_cents)+'. Check prices before confirming.';return}
     if(!entry){
       const chosen=[...card.querySelectorAll('input[type=checkbox][name$=recipients]:checked')];
@@ -86,3 +86,6 @@ if(data){
  }
  cards.forEach(card=>{card.addEventListener('input',updateAll);card.addEventListener('change',updateAll)});updateAll();
 }
+
+// Native validation must reveal fields inside collapsed review sections.
+document.querySelector('[data-receipt-review]')?.addEventListener('invalid',event=>{event.target.closest('details')?.setAttribute('open','')},true);

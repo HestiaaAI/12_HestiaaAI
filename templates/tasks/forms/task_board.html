@@ -6,16 +6,10 @@
 <link rel="stylesheet" href="{% static 'css/hestia.css' %}?v=20261111-2">
 <link rel="icon" type="image/svg+xml" href="{% static 'images/hestia-mark.svg' %}">
 {% endblock %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
 <div class="hf-board hc-tasks demo-page">
-    <header class="hc-tasks-heading demo-heading">
-        <div>
-            <p class="demo-kicker">{% if active_household %}{{ active_household.name }}{% else %}The little home club{% endif %}</p>
-            <h1>A happy little home</h1>
-            <p>{{ day_headline }}{% if selected_day == today %} · Let’s take it easy.{% endif %}</p>
-        </div>
-    </header>
-    <div class="demo-hero" role="img" aria-label="Cozy living room illustration"></div>
+{% include 'tab_header.html' with tab_title='Tasks' tab_subtitle='Your household chores, one day at a time.' %}
 
     {% for message in messages %}<div class="hf-notice" role="status">{{ message }}</div>{% endfor %}
     {% if not has_workspaces %}

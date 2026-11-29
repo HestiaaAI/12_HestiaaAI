@@ -33,7 +33,10 @@ class TaskTemplateTests(TestCase):
         self.assertContains(self.client.get(reverse('task_forms:board')),'Add your first task')
 
     def test_home_navigation_and_detail(self):
-        self.assertRedirects(self.client.get('/'),reverse('task_forms:board'))
+        response=self.client.get('/')
+        self.assertEqual(response.status_code,200)
+        self.assertTemplateUsed(response,'home_dashboard.html')
+        self.assertContains(response,reverse('task_forms:board'))
         board=self.client.get(reverse('task_forms:board'))
         self.assertContains(board,reverse('households:list'))
         detail=self.client.get(self.task.get_absolute_url())

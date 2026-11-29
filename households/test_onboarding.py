@@ -166,7 +166,10 @@ class OnboardingJourneyTests(TestCase):
     def test_one_membership_onboarding_continues_to_board(self):
         create_household(user=self.user,name='Only household',timezone='UTC')
         self.assertRedirects(self.client.get(reverse('households:onboarding')),reverse('task_forms:board'))
-        self.assertRedirects(self.client.get(reverse('home')),reverse('task_forms:board'))
+        response=self.client.get(reverse('home'))
+        self.assertEqual(response.status_code,200)
+        self.assertTemplateUsed(response,'home_dashboard.html')
+        self.assertContains(response,reverse('task_forms:board'))
         self.assertEqual(self.client.get(reverse('households:create')).status_code,200)
 
     def test_multiple_memberships_onboarding_continues_to_picker(self):

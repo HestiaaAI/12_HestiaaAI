@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Household | Hestia{% endblock %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
 <section class="demo-page">
-    <div class="demo-heading"><div><p class="demo-kicker">Household</p><h1>Meet the home club</h1></div></div>
-    <div class="demo-hero" aria-hidden="true"></div>
+{% include 'tab_header.html' with tab_title='Household' tab_subtitle='The people who make this place home.' %}<p><a class="demo-button" href="{% url 'households:life' %}">House calendar &amp; rules →</a></p>
     <p>{{ workspace.name }} · {{ workspace.timezone }} · <a href="{% url 'households:list' %}">Switch household</a></p>
     {% for message in messages %}<p class="{% if 'error' in message.tags %}form-errors{% else %}demo-messages{% endif %}" role="{% if 'error' in message.tags %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
     <section class="demo-panel demo-sage">

@@ -1,8 +1,9 @@
 {% extends 'expenses/base.html' %}
 {% load avatars %}{% load static expense_tags %}
+{% block home_theme_banner %}{% endblock %}
 {% block content %}
-{% include 'expenses/tabs.html' %}{% include 'expenses/circle_picker.html' %}
-<div class="splitter-heading"><div><p class="splitter-kicker">{{ workspace.name }}</p><h1>Bill splitter<span>.</span></h1><p>A little give. A little take. All shared fairly.</p></div><a class="manual-expense-add" href="{% url 'expenses:add' workspace.pk %}{% if circle %}?circle={{ circle.pk }}{% endif %}" aria-label="Add an expense manually" title="Add expense">＋</a></div>
+{% include 'tab_header.html' with tab_title='Expenses' tab_subtitle='Shared costs, clear balances and fewer awkward conversations.' %}{% include 'expenses/tabs.html' %}{% include 'expenses/circle_picker.html' %}
+<div class="splitter-heading"><div></div><a class="manual-expense-add" href="{% url 'expenses:add' workspace.pk %}{% if circle %}?circle={{ circle.pk }}{% endif %}" aria-label="Add an expense manually" title="Add expense">＋</a></div>
 {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 
 {% include 'expenses/settle_summary.html' %}

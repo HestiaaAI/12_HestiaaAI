@@ -24,7 +24,10 @@ class UnifiedFlowTests(TestCase):
                 self.assertNotContains(response,text)
 
     def test_home_respects_household_state(self):
-        self.assertRedirects(self.client.get('/'),reverse('task_forms:board'),fetch_redirect_response=False)
+        response=self.client.get('/')
+        self.assertEqual(response.status_code,200)
+        self.assertTemplateUsed(response,'home_dashboard.html')
+        self.assertContains(response,reverse('task_forms:board'))
         session=self.client.session;session.pop('active_workspace_id');session.save()
         self.assertRedirects(self.client.get('/'),reverse('households:list'),fetch_redirect_response=False)
 

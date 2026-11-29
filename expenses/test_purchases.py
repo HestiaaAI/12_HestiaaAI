@@ -116,6 +116,26 @@ class PurchaseTests(TestCase):
         self.assertEqual(GroceryBatch.objects.count(),1)
         item.refresh_from_db();self.assertEqual(item.state,'purchased')
 
+    def test_matched_lines_remain_reviewable_and_errors_expand_the_item(self):
+        item = self.item()
+        draft = prepare_receipts(self.a, [self.receipt()])
+        url = reverse('groceries:receipt-split-review', args=[self.home.pk, draft.pk])
+        page = self.client.get(url)
+        self.assertNotContains(page, '<div hidden data-matched-receipt>')
+        self.assertContains(page, 'Review matched item')
+        self.assertContains(page, 'data-matched-receipt')
+        self.assertNotContains(page, 'Line id:')
+        self.assertContains(page, 'name="lines-0-item"')
+        self.assertContains(page, 'name="lines-0-amount"')
+        invalid = self.client.post(url, {
+            'lines-TOTAL_FORMS': '1', 'lines-INITIAL_FORMS': '1',
+            'lines-0-line_id': '0', 'lines-0-item': item.pk,
+            'lines-0-quantity': '1', 'lines-0-amount': '',
+        })
+        self.assertContains(invalid, 'data-matched-receipt open')
+        self.assertContains(invalid, 'This field is required.')
+        self.assertFalse(Expense.objects.exists())
+
     def test_changed_participants_and_forged_line_ids_block_whole_batch(self):
         item=self.item();draft=prepare_receipts(self.a,[self.receipt()])
         wrong=[{**self.rows(draft)[0],'line_id':9876}]

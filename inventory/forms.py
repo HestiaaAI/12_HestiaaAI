@@ -7,6 +7,7 @@ from inventory.receipt import MAX_RECEIPT_ROWS
 
 
 class ConsumeStockForm(forms.Form):
+    batch = forms.IntegerField(required=False, min_value=1)
     quantity = forms.DecimalField(min_value=Decimal("0.001"), max_digits=16, decimal_places=3)
     revision = forms.CharField(max_length=64)
 

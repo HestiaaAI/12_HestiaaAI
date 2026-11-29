@@ -5,7 +5,7 @@
 <section class="demo-page demo-narrow">
     <div class="demo-heading"><div><p class="demo-kicker">{{ workspace.name }}</p>
     <h1>{% if batch %}Edit grocery batch{% else %}Add grocery batch{% endif %}</h1>
-    <p>Add separate batches when purchases have different expiry dates.</p></div></div>
+    <p>Add separate batches when purchases have different use-by dates.</p></div></div>
     <form class="demo-panel demo-form" method="post">
         {% csrf_token %}
         {{ form.non_field_errors }}

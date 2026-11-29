@@ -1,7 +1,11 @@
 from django.urls import path
 from . import views, invitation_views, invitation_acceptance, management_views
+from . import calendar_views, life_views
 app_name = 'households'
 urlpatterns = [
+    path('life/', life_views.house_life, name='life'),
+    path('calendar/', calendar_views.calendar, name='calendar'),
+    path('calendar/<int:event_id>/', calendar_views.calendar, name='calendar-edit'),
     path('current/members/<int:membership_id>/remove/', management_views.remove, name='remove-member'),
     path('current/members/<int:membership_id>/transfer/', management_views.transfer, name='transfer-owner'),
     path('current/leave/', management_views.leave, name='leave'),
