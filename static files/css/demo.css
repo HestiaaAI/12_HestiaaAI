@@ -40,6 +40,24 @@ body { background: var(--hestia-background); color: var(--hestia-text); font-fam
 .demo-filters a, .demo-actions a, .demo-actions button { color: var(--hestia-primary-dark); text-decoration: none; padding: .4rem .6rem; border-radius: .6rem; border: 1px solid transparent; background: transparent; font: inherit; cursor: pointer; }
 .demo-filters a[aria-current="page"], .demo-filters a:hover, .demo-actions button:hover, .demo-actions a:hover { background: var(--demo-sage); }
 .demo-batch .demo-actions { margin-top: .65rem; font-size: .83rem; }
+.grocery-home { max-width: 64rem; }
+.grocery-header { background: var(--demo-sage); align-items: end; gap: 1.25rem; }
+.grocery-entry .grocery-secondary { border-color: var(--hestia-primary); padding: .67rem .95rem; background: var(--demo-paper); font-weight: 700; }
+.grocery-list-link { color: var(--hestia-primary-dark); }
+.grocery-home .demo-batch { border: 1px solid var(--hestia-border); align-self: start; }
+.grocery-batch-details { margin-top: .8rem; padding-top: .75rem; border-top: 1px solid var(--hestia-border); }
+.grocery-batch-details summary { color: var(--hestia-primary-dark); font-weight: 700; }
+.grocery-batch-details ul { padding-inline-start: 1.1rem; }
+.grocery-batch-details li + li { margin-top: .6rem; }
+.grocery-home .grocery-consume { margin-top: .75rem; display: grid; gap: .35rem; }
+.grocery-consume button { justify-self: start; }
+.receipt-stock { margin-block: 1rem; }
+.receipt-stock details { border-top: 1px solid var(--hestia-border); padding-block: .65rem; }
+.receipt-stock details summary { cursor: pointer; font-weight: 700; }
+.receipt-stock .stock-checkbox { display: flex; align-items: center; gap: .5rem; margin-block: .65rem; }
+.receipt-stock .stock-checkbox input { width: auto; }
+.receipt-stock .demo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .75rem; }
+.receipt-stock .demo-form p { margin: 0; }
 .demo-button, .demo-actions .demo-button { display: inline-block; background: var(--hestia-primary-dark); color: white; text-decoration: none; padding: .72rem 1.03rem; border: 0; border-radius: .8rem; font: inherit; font-weight: 700; cursor: pointer; }
 .demo-button:hover, .demo-actions .demo-button:hover { background: #1f433e; color: white; }
 .demo-panel form { margin: .5rem 0 0; }

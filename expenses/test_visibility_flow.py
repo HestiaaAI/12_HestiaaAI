@@ -131,6 +131,8 @@ class VisibilityFlowTests(TestCase):
             provider.assert_not_called()
         row = draft.payload["receipts"][0]["rows"][0]
         self.assertEqual(row["item_id"], item.pk)
+        with self.assertRaisesMessage(ValidationError, "household-visible lists"):
+            confirm_receipts(self.a, draft.pk, [row], confirmed=True, stock_forms={row["line_id"]: object()})
         with self.assertRaises(ValidationError):
             confirm_receipts(self.a, draft.pk, [
                 {**row, "item_id": None, "recipient_ids": [self.owner.pk]},

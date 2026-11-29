@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from inventory.stock import save_reviewed_stock
 from households.models import Membership
 from inventory.receipt import PRICE, SUMMARY, COUNT_PREFIX, QUANTITY_LINE
 from households.sharing import active_readers
@@ -177,7 +178,7 @@ def validate_receipt_audiences(actor, draft):
 
 
 @transaction.atomic
-def confirm_receipts(actor,draft_id,rows,confirmed):
+def confirm_receipts(actor,draft_id,rows,confirmed, *, stock_forms=None):
     actor=lock_household(actor)
     draft=ReceiptDraft.objects.filter(pk=draft_id,actor=actor,workspace=actor.workspace).first()
     if not draft:raise ValidationError('This review belongs to another account or household.')
@@ -186,6 +187,9 @@ def confirm_receipts(actor,draft_id,rows,confirmed):
     if timezone.now()-draft.created_at>timezone.timedelta(hours=24):raise ValidationError('This review expired. Scan the receipts again.')
     validate_receipt_audiences(actor, draft)
     source=draft.payload['receipts'];expected={r['line_id'] for rec in source for r in rec['rows']}
+    stock_forms = stock_forms or {}
+    if set(stock_forms) - expected:
+        raise ValidationError("A stock selection does not belong to this review.")
     if len(rows)!=len(expected) or {r.get('line_id') for r in rows}!=expected:raise ValidationError('The receipt lines changed. Reload the review.')
     edited={r['line_id']:r for r in rows};units=defaultdict(int);items={};prepared=[]
     for receipt in source:
@@ -239,6 +243,8 @@ def confirm_receipts(actor,draft_id,rows,confirmed):
                 items[item_id]=item
             if draft.payload.get('target_list') and item.list_id != draft.payload['target_list']:
                 raise ValidationError('This review is bound to its original shopping list.')
+            if row['line_id'] in stock_forms and item.list.circle.visibility != "HOUSEHOLD":
+                raise ValidationError("Only items on household-visible lists can be added to shared stock.")
             units[item_id]+=qty;verified.append({'item':item,'quantity':qty,'amount_cents':amount,'line_id':row['line_id']})
         subtotal=sum(r['amount_cents'] for r in verified)
         if subtotal+receipt['tax_cents']-receipt['discount_cents']!=receipt['total_cents']:
@@ -269,6 +275,7 @@ def confirm_receipts(actor,draft_id,rows,confirmed):
                 'split_data':{'purchase_item':item.pk}},shares,uuid.uuid5(uuid.NAMESPACE_URL,f'hestia-receipt:{draft.pk}:{row["line_id"]}'), circle=item.list.circle if item.list_id else None)
             ReceiptPurchaseLine.objects.create(receipt=saved,item=item,quantity=row['quantity'],expense=expense);ids.append(expense.pk)
     for item in items.values():item.state='purchased';item.is_checked=True;item.version+=1;item.save(update_fields=['state','is_checked','version'])
+    save_reviewed_stock(actor.workspace, stock_forms.values())
     draft.confirmed_ids=ids;draft.save(update_fields=['confirmed_ids']);return ids
 
 

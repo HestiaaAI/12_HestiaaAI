@@ -91,15 +91,29 @@ class PurchaseTests(TestCase):
         self.assertEqual(response.status_code,302)
         review=response.url
         self.assertEqual(Expense.objects.count(),0)
-        self.assertContains(self.client.get(review),'One last little look')
+        self.assertContains(self.client.get(review), "Review receipt")
+        self.assertContains(self.client.get(review), "Add to shared groceries")
         data={'lines-TOTAL_FORMS':'1','lines-INITIAL_FORMS':'1','lines-MIN_NUM_FORMS':'1','lines-MAX_NUM_FORMS':'200','lines-0-line_id':0,'lines-0-item':item.pk,'lines-0-quantity':'1','lines-0-amount':'6.00'}
         self.assertContains(self.client.post(review,data),'Confirm the reviewed')
         self.assertEqual(Expense.objects.count(),0)
         data['confirm']='on'
+        from django.db import OperationalError
+        from inventory.models import GroceryBatch
+
+        data.update({
+            "stock-0-include": "on", "stock-0-quantity": "1", "stock-0-unit": "item",
+            "stock-0-storage": "pantry", "stock-0-expires_on": "",
+        })
+        with patch("expenses.purchases.save_reviewed_stock", side_effect=OperationalError):
+            self.assertContains(self.client.post(review, data), "Try again")
+        self.assertFalse(Expense.objects.exists())
+        self.assertFalse(GroceryBatch.objects.exists())
         self.assertEqual(self.client.post(review,data).status_code,302)
         self.assertEqual(Expense.objects.count(),1)
+        self.assertEqual(GroceryBatch.objects.get().name, "VASELINE")
         self.assertEqual(self.client.post(review,data).status_code,302)
         self.assertEqual(Expense.objects.count(),1)
+        self.assertEqual(GroceryBatch.objects.count(),1)
         item.refresh_from_db();self.assertEqual(item.state,'purchased')
 
     def test_changed_participants_and_forged_line_ids_block_whole_batch(self):

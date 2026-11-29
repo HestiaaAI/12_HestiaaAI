@@ -1,5 +1,10 @@
 # Scan & Split stock integration
 
+Groceries opens the combined receipt review through **Scan receipt**. The
+receipt upload also links to **Add stock without splitting costs**. In the
+combined review, checking an item in **Add to shared groceries** opts that
+line into stock. Saving confirms expenses and the selected batches together.
+
 The inventory work starts from visibility foundation commit `dbf9cae`.
 Grocery batches remain separate records. The inventory migration adds date
 provenance and a record of completed stock-only reviews, without rewriting

@@ -107,6 +107,10 @@ def receipt_upload(request,workspace_id):
 @never_cache
 @require_http_methods(['GET','POST'])
 def receipt_review(request,workspace_id,draft_id):
+    from datetime import date
+    from inventory.forms import ReceiptBatchForm
+    from inventory.receipt import stock_suggestion
+
     actor=membership(request,workspace_id)
     draft=get_object_or_404(ReceiptDraft,pk=draft_id,workspace=actor.workspace,actor=actor)
     if draft.confirmed_ids:
@@ -123,13 +127,36 @@ def receipt_review(request,workspace_id,draft_id):
     rows=[r for receipt in draft.payload['receipts'] for r in receipt['rows']]
     initial=[{'line_id':r['line_id'],'item':r['item_id'],'quantity':r['quantity'],'amount':Decimal(r['amount_cents'])/100} for r in rows]
     forms=ReceiptLineFormSet(request.POST if request.method=='POST' else None,initial=initial,prefix='lines',form_kwargs={'draft':draft})
+    stock_rows = []
+    selected_stock = {}
+    for receipt in draft.payload["receipts"]:
+        purchased_on = date.fromisoformat(receipt["date"])
+        for row in receipt["rows"]:
+            line_id = row["line_id"]
+            prefix = f"stock-{line_id}"
+            selected = request.POST.get(f"{prefix}-include") == "on"
+            initial_stock = {
+                "name": row["name"][:100], "quantity": row["quantity"], "unit": "item",
+                **stock_suggestion(row["name"], purchased_on),
+            }
+            stock_form = ReceiptBatchForm(
+                request.POST if selected else None, initial=initial_stock, prefix=prefix,
+                use_required_attribute=False,
+            )
+            stock_form.fields["name"].disabled = True
+            stock_rows.append((row, stock_form, selected))
+            if selected:
+                selected_stock[line_id] = stock_form
     error=''
-    if request.method=='POST' and forms.is_valid():
+    if request.method=='POST' and forms.is_valid() and all([form.is_valid() for form in selected_stock.values()]):
         reviewed=[{'line_id':f.cleaned_data['line_id'],'list_id':f.cleaned_data['destination'].pk if f.cleaned_data['destination'] else None,'item_id':f.cleaned_data['item'].pk if f.cleaned_data['item'] else None,'recipient_ids':list(f.cleaned_data['recipients'].values_list('pk',flat=True)),'quantity':f.cleaned_data['quantity'],'amount_cents':int(f.cleaned_data['amount']*100)} for f in forms]
-        try:ids=confirm_receipts(actor,draft.pk,reviewed,request.POST.get('confirm')=='on')
+        try:ids=confirm_receipts(actor,draft.pk,reviewed,request.POST.get('confirm')=='on',stock_forms=selected_stock)
         except (ValidationError,OperationalError) as exc:error=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'The household is being updated. Try again.'
         else:
-            messages.success(request,f'{len(ids)} reviewed expense lines saved. Purchased lists and balances are updated.')
+            if selected_stock:
+                messages.success(request, f"{len(ids)} expense lines saved and {len(selected_stock)} grocery batches added.")
+            else:
+                messages.success(request,f'{len(ids)} reviewed expense lines saved. Purchased lists and balances are updated.')
             return redirect('expenses:overview',workspace_id=workspace_id)
     members={p.pk:p for p in actor.workspace.memberships.all()}
     receipts=[{**receipt,'payer':members.get(receipt['payer_id'])} for receipt in draft.payload['receipts']]
@@ -144,7 +171,7 @@ def receipt_review(request,workspace_id,draft_id):
             weights={}
         preview_data[str(item.pk)]={'weights':{str(k):v for k,v in weights.items()},'names':{str(c.member_id):c.member.display_name for c in item.claims.all()}}
 
-    return render(request,'expenses/receipt_review.html',{**page_context(actor),'draft':draft,'forms':forms,'receipts':receipts,'candidates':candidates,'receipt_preview':{str(i+1):{k:receipt[k] for k in ('total_cents','tax_cents','discount_cents')} for i,receipt in enumerate(receipts)},'preview_data':preview_data,'basket_members':actor.workspace.memberships.filter(is_active=True,user__isnull=False),'error':error})
+    return render(request,'expenses/receipt_review.html',{**page_context(actor),'draft':draft,'forms':forms,'stock_rows':stock_rows,'receipts':receipts,'candidates':candidates,'receipt_preview':{str(i+1):{k:receipt[k] for k in ('total_cents','tax_cents','discount_cents')} for i,receipt in enumerate(receipts)},'preview_data':preview_data,'basket_members':actor.workspace.memberships.filter(is_active=True,user__isnull=False),'error':error})
 
 
 @login_required

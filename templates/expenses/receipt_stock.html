@@ -1,0 +1,25 @@
+<section class="card white receipt-stock" aria-labelledby="receipt-stock-heading">
+    <h2 id="receipt-stock-heading">Add to shared groceries</h2>
+    <p>Optional. Select the items you want to track in stock. Items assigned to restricted lists stay in their own expense group.</p>
+    {% for row, stock_form, selected in stock_rows %}
+        <details {% if selected %}open{% endif %}>
+            <summary>{{ row.name }}</summary>
+            <label class="stock-checkbox">
+                <input type="checkbox" name="{{ stock_form.prefix }}-include" {% if selected %}checked{% endif %}>
+                Add {{ row.name }} to stock
+            </label>
+            {{ stock_form.non_field_errors }}
+            <div class="demo-form">
+                {% for field in stock_form.visible_fields %}
+                    {% if field.name != "name" %}
+                        <p>{{ field.label_tag }}{{ field }}{{ field.errors }}
+                            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        </p>
+                    {% else %}
+                        {{ field.errors }}
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </details>
+    {% endfor %}
+</section>

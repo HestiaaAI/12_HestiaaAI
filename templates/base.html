@@ -42,7 +42,7 @@
             {% if user.is_authenticated %}
             <a class="nav-link" href="{% url 'expenses:today' %}">Today</a>
             <a class="nav-link" href="{% url 'task_forms:board' %}">Tasks</a>
-            <a class="nav-link" href="{% url 'groceries:list' %}">Groceries</a>
+            <a class="nav-link" href="{% url 'groceries:list' %}"{% if request.resolver_match.namespace == 'groceries' %} aria-current="true"{% endif %}>Groceries</a>
             <a class="nav-link" href="{% url 'households:detail' %}">Household</a>
             <a class="nav-link" href="{% url 'expenses:home' %}">Expenses</a>
             <a class="nav-link" href="{% url 'ask-hestia' %}">Ask Hestia</a>
