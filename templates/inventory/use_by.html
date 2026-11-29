@@ -1,0 +1,5 @@
+{% if batch.expires_on %}
+    <time datetime="{{ batch.expires_on|date:'Y-m-d' }}">{{ batch.expires_on|date:"M j, Y" }}</time>{% if batch.use_by_source == "estimated" %} (estimated){% elif batch.use_by_source == "unknown" %} (source unknown){% endif %}
+{% else %}
+    No use-by date
+{% endif %}

@@ -18,8 +18,8 @@
 <section class="card">
   <h2>Groceries needing attention</h2>
   <ul>{% for batch in expiry %}
-    <li>{{ batch.name }} · {{ batch.expires_on|date:"M j" }} <a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Review stock</a></li>
-  {% empty %}<li>No groceries nearing expiry.</li>{% endfor %}
+    <li>{{ batch.name }} · Use by {% include "inventory/use_by.html" %} <a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Review stock</a></li>
+  {% empty %}<li>No groceries nearing their use-by dates.</li>{% endfor %}
   {% for item in shopping %}
     <li>{{ item.name }} {% if item.list_id and not item.list.is_default %}<a href="{% url 'groceries:named-list' workspace.pk item.list_id %}#shopping-item-{{ item.pk }}">Open shopping list</a>{% else %}<a href="{% url 'groceries:shopping' workspace.pk %}#shopping-item-{{ item.pk }}">Open shopping list</a>{% endif %}</li>
   {% empty %}<li>No unchecked shopping items.</li>{% endfor %}</ul>

@@ -49,7 +49,8 @@ class GroceryWorkflowTests(GroceryTestCase):
         self.client.force_login(self.roommate)
         page = self.client.get(self.url("workspace"))
         self.assertContains(page, "Due within 3 days")
-        self.assertContains(page, "Whole milk", count=3)
+        self.assertContains(page, "<h3>Whole milk</h3>", count=1, html=True)
+        self.assertContains(page, "2 batches")
         form = self.client.get(self.url("edit", first))
         self.assertContains(form, first.expires_on.isoformat())
         self.client.post(self.url("edit", first), {
@@ -66,6 +67,34 @@ class GroceryWorkflowTests(GroceryTestCase):
         second.refresh_from_db()
         self.assertEqual(first.state, "consumed")
         self.assertEqual(second.state, "discarded")
+
+    def test_group_consumes_dated_batches_first_and_rejects_replays(self):
+        self.client.force_login(self.owner)
+        self.add(self.today + timedelta(days=8), "3")
+        self.add(self.today + timedelta(days=1), "1")
+        undated = GroceryBatch.objects.create(
+            workspace=self.home, name="whole  milk", unit="carton", quantity=4,
+        )
+        other_unit = GroceryBatch.objects.create(
+            workspace=self.home, name="Whole milk", unit="liter", quantity=5,
+        )
+        first, later = GroceryBatch.objects.filter(expires_on__isnull=False).order_by("expires_on")
+        page = self.client.get(self.url("workspace"))
+        group = page.context["stock_groups"][0]
+        self.assertEqual([batch.pk for batch in group.batches], [first.pk, later.pk, undated.pk])
+        self.assertEqual(group.quantity, 8)
+        data = {"quantity": "2.5", "revision": group.revision}
+        self.assertRedirects(self.client.post(self.url("consume", first), data), self.url("workspace"))
+        self.assertRedirects(self.client.post(self.url("consume", first), data), self.url("workspace"))
+        for batch in (first, later, undated, other_unit):
+            batch.refresh_from_db()
+        self.assertEqual(first.state, "consumed")
+        self.assertEqual(later.quantity, 1.5)
+        self.assertEqual(later.expires_on, self.today + timedelta(days=8))
+        self.assertEqual(undated.quantity, 4)
+        self.assertEqual(other_unit.quantity, 5)
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.post(self.url("consume", later), data).status_code, 404)
 
     @patch("inventory.grocery_ai.meal_idea", return_value="Use the milk to make pancakes.")
     def test_suggestion_is_explicitly_approved_and_private(self, model):
@@ -124,6 +153,7 @@ class ReceiptScanTests(GroceryTestCase):
 
         data = {
             "action": "save", "form-TOTAL_FORMS": "2", "form-INITIAL_FORMS": "2",
+            "review_token": page.context["review_token"],
             "form-0-name": "Whole milk", "form-0-quantity": "2", "form-0-unit": "carton",
             "form-0-storage": "fridge", "form-0-expires_on": self.today.isoformat(),
             "form-1-name": "Bananas", "form-1-quantity": "", "form-1-unit": "lb",
@@ -135,6 +165,29 @@ class ReceiptScanTests(GroceryTestCase):
         self.assertRedirects(self.client.post(self.url("scan"), data), self.url("workspace"))
         batch = GroceryBatch.objects.get()
         self.assertEqual((batch.workspace, batch.name, batch.expires_on), (self.home, "Whole milk", self.today))
+        self.assertEqual(batch.use_by_source, GroceryBatch.DateSource.ENTERED)
+        self.assertRedirects(self.client.post(self.url("scan"), data), self.url("workspace"))
+        self.assertEqual(GroceryBatch.objects.count(), 1)
+
+    def test_unchanged_receipt_estimate_keeps_provenance_after_review(self):
+        self.client.force_login(self.owner)
+        review = self.client.post(self.url("scan"), {
+            "action": "review", "receipt_text": "Date: 2026-11-12\nMILK 5.98",
+        })
+        data = {
+            "action": "save", "review_token": review.context["review_token"],
+            "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
+            "form-0-name": "MILK", "form-0-quantity": "1", "form-0-unit": "item",
+            "form-0-storage": "fridge", "form-0-expires_on": "2026-11-19",
+        }
+        self.client.force_login(self.roommate)
+        self.assertContains(self.client.post(self.url("scan"), data), "invalid or expired")
+        self.assertFalse(GroceryBatch.objects.exists())
+        self.client.force_login(self.owner)
+        self.assertRedirects(self.client.post(self.url("scan"), data), self.url("workspace"))
+        batch = GroceryBatch.objects.get()
+        self.assertEqual(batch.use_by_source, GroceryBatch.DateSource.ESTIMATED)
+        self.assertContains(self.client.get(self.url("workspace")), "(estimated)")
 
     def test_outsider_cannot_scan_for_another_household(self):
         self.client.force_login(self.outsider)

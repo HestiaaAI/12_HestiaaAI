@@ -23,6 +23,7 @@ urlpatterns = [
     path("<int:workspace_id>/add/", views.edit_batch, name="add"),
     path("<int:workspace_id>/<int:batch_id>/edit/", views.edit_batch, name="edit"),
     path("<int:workspace_id>/<int:batch_id>/close/", views.close_batch, name="close"),
+    path("<int:workspace_id>/<int:batch_id>/consume/", views.consume_group, name="consume"),
     path("<int:workspace_id>/suggest/", views.suggest, name="suggest"),
     path("<int:workspace_id>/approve/", views.approve, name="approve"),
 ]

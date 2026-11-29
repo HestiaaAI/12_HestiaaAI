@@ -190,6 +190,13 @@ class ShoppingListEntry(models.Model):
     def __str__(self):
         return f"{self.item_name} - {self.get_state_display()}"
 
+class StockReceiptConfirmation(models.Model):
+    """Record a completed stock review so a retry cannot add stock twice."""
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+
+
 class GroceryBatch(models.Model):
     """One purchase or package, with its own quantity and expiry date."""
 
@@ -203,6 +210,11 @@ class GroceryBatch(models.Model):
         CONSUMED = "consumed", "Consumed"
         DISCARDED = "discarded", "Discarded"
 
+    class DateSource(models.TextChoices):
+        UNKNOWN = "unknown", "Source unknown"
+        ENTERED = "entered", "Entered"
+        ESTIMATED = "estimated", "Estimated"
+
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="grocery_batches")
     name = models.CharField(max_length=100)
     quantity = models.DecimalField(max_digits=10, decimal_places=3,
@@ -210,6 +222,7 @@ class GroceryBatch(models.Model):
     unit = models.CharField(max_length=30, default="item")
     storage = models.CharField(max_length=10, choices=Storage.choices, default=Storage.FRIDGE)
     expires_on = models.DateField(null=True, blank=True)
+    use_by_source = models.CharField(max_length=10, choices=DateSource.choices, default=DateSource.UNKNOWN)
     state = models.CharField(max_length=10, choices=State.choices, default=State.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)

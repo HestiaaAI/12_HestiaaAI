@@ -18,8 +18,8 @@
     {% if overdue or soon %}
     <section class="demo-panel demo-peach" aria-labelledby="expiry-heading">
         <h2 id="expiry-heading">A little nudge from your fridge</h2>
-        {% if overdue %}<p><strong>Past the saved date</strong> · {% for batch in overdue %}{{ batch.name }} ({{ batch.expires_on|date:"M j" }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        {% if soon %}<p><strong>Due within {{ soon_days }} days</strong> · {% for batch in soon %}{{ batch.name }} ({{ batch.expires_on|date:"M j" }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        {% if overdue %}<p><strong>Past the saved use-by date</strong> · {% for batch in overdue %}{{ batch.name }} · {% include "inventory/use_by.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        {% if soon %}<p><strong>Due within {{ soon_days }} days</strong> · {% for batch in soon %}{{ batch.name }} · {% include "inventory/use_by.html" %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     </section>
     {% endif %}
     <section aria-labelledby="stock-heading">
@@ -30,20 +30,39 @@
             </nav>
         </div>
         <div class="demo-grid">
-        {% for batch in batches %}
+        {% for group in stock_groups %}
+            {% with first=group.first %}
             <article class="demo-panel demo-batch">
-                <p class="demo-kicker">{{ batch.get_storage_display }}</p>
-                <h3>{{ batch.name }}</h3>
-                <p>{{ batch.quantity|floatformat:"-3" }} {{ batch.unit }} · {% if batch.expires_on %}<time datetime="{{ batch.expires_on|date:"Y-m-d" }}">{{ batch.expires_on|date:"M j, Y" }}</time>{% else %}No expiry date{% endif %}</p>
-                <div class="demo-actions">
-                    <a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Edit</a>
-                    <form method="post" action="{% url 'groceries:close' workspace.pk batch.pk %}">
-                        {% csrf_token %}
-                        <button name="state" value="consumed">Mark consumed</button>
-                        <button name="state" value="discarded">Discard</button>
-                    </form>
-                </div>
+                <p class="demo-kicker">{{ first.get_storage_display }}</p>
+                <h3>{{ first.name }}</h3>
+                <p>{{ group.quantity|floatformat:"-3" }} {{ first.unit }} in stock · {% if first.expires_on %}Next use by {% endif %}{% include "inventory/use_by.html" with batch=first %}</p>
+                <form class="demo-form" method="post" action="{% url 'groceries:consume' workspace.pk first.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="revision" value="{{ group.revision }}">
+                    <label for="consume-{{ first.pk }}">Quantity used ({{ first.unit }})</label>
+                    <input id="consume-{{ first.pk }}" name="quantity" type="number" min="0.001" step="0.001" required>
+                    <button type="submit">Record use</button>
+                </form>
+                <details>
+                    <summary>{{ group.batches|length }} batch{{ group.batches|length|pluralize:"es" }}</summary>
+                    <ul>
+                    {% for batch in group.batches %}
+                        <li>
+                            {{ batch.quantity|floatformat:"-3" }} {{ batch.unit }} · {% include "inventory/use_by.html" %}
+                            <div class="demo-actions">
+                                <a href="{% url 'groceries:edit' workspace.pk batch.pk %}">Edit batch</a>
+                                <form method="post" action="{% url 'groceries:close' workspace.pk batch.pk %}">
+                                    {% csrf_token %}
+                                    <button name="state" value="consumed">Mark consumed</button>
+                                    <button name="state" value="discarded">Discard</button>
+                                </form>
+                            </div>
+                        </li>
+                    {% endfor %}
+                    </ul>
+                </details>
             </article>
+            {% endwith %}
         {% empty %}
             <p class="demo-panel">No batches in this view. <a href="{% url 'groceries:add' workspace.pk %}">Add a grocery batch</a>.</p>
         {% endfor %}
@@ -60,9 +79,9 @@
                 <button class="demo-button">Approve and add to Tasks</button>
             </form>
         {% elif soon %}
-            <p>Get an idea for using groceries that are coming up on their saved dates.</p>
+            <p>Get an idea for using groceries that are nearing their use-by dates.</p>
         {% else %}
-            <p>Meal ideas are available when a batch expires today or within the next {{ soon_days }} days.</p>
+            <p>Meal ideas are available when a batch has a use-by date today or within the next {{ soon_days }} days.</p>
         {% endif %}
         {% if soon %}
             <form method="post" action="{% url 'groceries:suggest' workspace.pk %}" class="demo-suggest">

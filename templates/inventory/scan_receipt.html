@@ -10,9 +10,10 @@
     {% if review %}
     <form class="demo-form" method="post">
         {% csrf_token %}
+        <input type="hidden" name="review_token" value="{{ review_token }}">
         {{ review.management_form }}
         {{ review.non_form_errors }}
-        <p>Check the suggested names, quantities, storage and expiry dates before saving. Expiry dates are estimates for unopened items with at least a week remaining when bought, based on the receipt date (or today if missing). Check the package and storage instructions; edit or clear any estimate. Unknown items need your storage choice.</p>
+        <p>Review the items, quantities, and storage. Suggested use-by dates are estimates based on the purchase date. Check the package and storage instructions, and edit or clear the date as needed.</p>
         <div class="receipt-rows">
             {% for form in review %}
             <fieldset class="demo-panel receipt-row">

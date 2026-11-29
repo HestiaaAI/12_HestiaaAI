@@ -1,12 +1,14 @@
 import logging
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_http_methods, require_POST
 
 from households.models import Membership, Workspace
@@ -18,15 +20,18 @@ from inventory import grocery_ai
 from inventory.expiry import (
     SOON_DAYS, batch_snapshot, expiring_batches, household_today, suggestion_inputs,
 )
-from inventory.forms import GroceryBatchForm, ReceiptBatchFormSet
-from inventory.models import GroceryBatch
-from inventory.receipt import MAX_RECEIPT_TEXT, MAX_RECEIPT_ROWS, receipt_drafts
+from inventory.forms import ConsumeStockForm, GroceryBatchForm, ReceiptBatchFormSet
+from inventory.models import GroceryBatch, StockReceiptConfirmation
+from inventory.receipt import MAX_RECEIPT_TEXT, MAX_RECEIPT_ROWS, receipt_drafts, receipt_purchase_date
+from inventory.stock import consume_stock, group_stock, save_reviewed_stock
 from workflows.models import Task, TaskOccurrence
 
 
 logger = logging.getLogger(__name__)
 SUGGESTION_SALT = "inventory.grocery-suggestion"
 SUGGESTION_AGE = 30 * 60
+STOCK_REVIEW_SALT = "inventory.stock-review"
+STOCK_REVIEW_AGE = 24 * 60 * 60
 
 
 def memberships(request):
@@ -59,7 +64,7 @@ def grocery_page(request, member, **extra):
     return render(request, "inventory/groceries.html", {
         "workspace": workspace,
         "memberships": memberships(request),
-        "batches": active,
+        "stock_groups": group_stock(active),
         "history": batches.exclude(state=GroceryBatch.State.ACTIVE).order_by("-closed_at")[:12],
         "today": today,
         "overdue": alerts.filter(expires_on__lt=today),
@@ -131,6 +136,33 @@ def close_batch(request, workspace_id, batch_id):
 
 @login_required
 @require_POST
+def consume_group(request, workspace_id, batch_id):
+    membership_for(request, workspace_id)
+    form = ConsumeStockForm(request.POST)
+    if form.is_valid():
+        with transaction.atomic():
+            Workspace.objects.select_for_update().get(pk=workspace_id)
+            fresh_member(request, workspace_id)
+            active = GroceryBatch.objects.select_for_update().filter(
+                workspace_id=workspace_id, state=GroceryBatch.State.ACTIVE,
+            )
+            groups = group_stock(active)
+            group = next((g for g in groups if g.first.pk == batch_id), None)
+            quantity = form.cleaned_data["quantity"]
+            if group is None or group.revision != form.cleaned_data["revision"]:
+                messages.error(request, "Stock changed. Review the updated batches before trying again.")
+            elif quantity > group.quantity:
+                messages.error(request, "Enter a quantity no greater than what is in stock.")
+            else:
+                consume_stock(group, quantity)
+                messages.success(request, f"Recorded consumption for {group.first.name}.")
+    else:
+        messages.error(request, "Enter a positive quantity with up to three decimal places.")
+    return redirect("groceries:workspace", workspace_id=workspace_id)
+
+
+@login_required
+@require_POST
 def suggest(request, workspace_id):
     member = membership_for(request, workspace_id)
     member = fresh_household(request)
@@ -189,8 +221,10 @@ def approve(request, workspace_id):
 @login_required
 @require_http_methods(["GET", "POST"])
 def scan_receipt(request, workspace_id):
-    workspace = membership_for(request, workspace_id).workspace
+    actor = membership_for(request, workspace_id)
+    workspace = actor.workspace
     review = None
+    review_token = ""
     receipt_error = ""
     if request.method == "POST":
         if request.POST.get("action") == "review":
@@ -201,31 +235,53 @@ def scan_receipt(request, workspace_id):
                 receipt_error = "The receipt text is too long. Use a shorter receipt or add batches manually."
             else:
                 fresh_household(request)
-                rows = [row for text in receipts for row in receipt_drafts(text)]
+                today = household_today(workspace)
+                rows = [
+                    row for text in receipts
+                    for row in receipt_drafts(text, receipt_purchase_date(text, fallback=today))
+                ]
                 if len(rows) > MAX_RECEIPT_ROWS:
                     receipt_error = "Use at most 40 grocery items at once. Scan fewer receipts."
                 elif rows:
                     review = ReceiptBatchFormSet(initial=rows)
+                    review_token = signing.dumps({
+                        "actor": actor.pk,
+                        "workspace": workspace_id,
+                        "nonce": str(uuid4()),
+                        "dates": [row["expires_on"].isoformat() if row["expires_on"] else None for row in rows],
+                    }, salt=STOCK_REVIEW_SALT)
                 else:
                     receipt_error = "No grocery rows found. Try a clearer photo or add batches manually."
         elif request.POST.get("action") == "save":
-            review = ReceiptBatchFormSet(request.POST)
-            if review.is_valid():
+            review_token = request.POST.get("review_token", "")
+            try:
+                draft = signing.loads(review_token, salt=STOCK_REVIEW_SALT, max_age=STOCK_REVIEW_AGE)
+                if draft["actor"] != actor.pk or draft["workspace"] != workspace_id:
+                    raise signing.BadSignature
+            except signing.BadSignature:
+                draft = None
+                receipt_error = "This stock review is invalid or expired. Scan the receipt again."
+            if draft:
+                initial = [{"expires_on": parse_date(value) if value else None} for value in draft["dates"]]
+                review = ReceiptBatchFormSet(request.POST, initial=initial)
+            if review is not None and review.is_valid():
+                if review.total_form_count() != len(initial) or review.initial_form_count() != len(initial):
+                    return HttpResponseBadRequest("The receipt row count changed. Scan the receipt again.")
                 with transaction.atomic():
                     Workspace.objects.select_for_update().get(pk=workspace_id)
                     fresh_member(request, workspace_id)
-                    for form in review.forms:
-                        if form.cleaned_data.get("DELETE"):
-                            continue
-                        batch = form.save(commit=False)
-                        batch.workspace = workspace
-                        batch.save()
+                    _, created = StockReceiptConfirmation.objects.get_or_create(
+                        pk=draft["nonce"], workspace=workspace,
+                    )
+                    if created:
+                        save_reviewed_stock(workspace, review.forms)
                 messages.success(request, "Reviewed groceries added to your household.")
                 return redirect("groceries:workspace", workspace_id=workspace_id)
         else:
             raise Http404
     return render(request, "inventory/scan_receipt.html", {
         "workspace": workspace, "review": review, "receipt_error": receipt_error,
+        "review_token": review_token,
     })
 
 
