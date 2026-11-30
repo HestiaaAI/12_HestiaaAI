@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load static avatars %}
+{% block title %}{{ connection.community.name }} community | Hestia{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
+{% block content %}
+<section class="community-hero">
+  <div><p class="community-eyebrow">{{ connection.apartment_label }} · {{ connected_count }} homes connected</p><h1>{{ connection.community.name }}</h1><p>A shared lobby for useful things, small asks and plans worth joining.</p></div>
+  <div class="community-window-grid" aria-hidden="true"><span>🌿</span><span>🍚</span><span>💡</span><span>🥧</span><span>☕</span><span>🎶</span></div>
+</section>
+{% if messages %}<ul class="community-messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<section class="community-toolbar">
+  <div><p class="community-eyebrow">Neighbor noticeboard</p><h2>What’s happening nearby</h2></div>
+  <details class="community-compose"><summary>＋ Pin a new note</summary>
+    <form method="post" action="{% url 'community:new-post' %}" class="community-form-grid">
+      {% csrf_token %}{{ post_form.as_div }}<button type="submit">Share with the building</button>
+      <p class="community-form-note">Only this note is shared. Hestia never attaches your household inventory, expenses or receipts.</p>
+    </form>
+  </details>
+</section>
+<section class="community-feed">
+{% for post in posts %}
+  <article class="community-post community-post--{{ post.kind|lower }}{% if post.status == 'CLOSED' %} community-post--closed{% endif %}">
+    <header><span class="community-post-icon">{% if post.kind == 'OFFER' %}🥕{% elif post.kind == 'REQUEST' %}🫙{% else %}🍲{% endif %}</span><div><p class="community-post-kind">{{ post.get_kind_display }}</p><h3>{{ post.title }}</h3></div><span class="community-apartment">{{ post.household.name }}</span></header>
+    <p>{{ post.body }}</p>
+    {% if post.quantity_details %}<p class="community-detail">📦 {{ post.quantity_details }}</p>{% endif %}
+    {% if post.event_at %}<p class="community-detail">🗓 {{ post.event_at|date:"D, M j · g:i A" }}</p>{% endif %}
+    {% if post.location %}<p class="community-detail">📍 {{ post.location }}</p>{% endif %}
+    <div class="community-byline"><span class="profile-avatar">{% face_avatar post.author.user %}</span><span>{{ post.author.display_name }} · {{ post.created_at|timesince }} ago</span></div>
+    {% if post.responses.all %}<div class="community-response-list">{% for item in post.responses.all %}<span>{% face_avatar item.member.user %} {{ item.member.display_name }} · {{ item.get_response_display }}{% if item.contribution %}: {{ item.contribution }}{% endif %}</span>{% endfor %}</div>{% endif %}
+    {% if post.status == 'OPEN' %}
+      <details class="community-response"><summary>I’m in / I can help</summary><form method="post" action="{% url 'community:respond' post.pk %}">{% csrf_token %}{{ response_form.as_div }}<button type="submit">Add my response</button></form></details>
+      {% if post.author_id == actor.pk %}<form method="post" action="{% url 'community:close-post' post.pk %}" class="community-close">{% csrf_token %}<button type="submit">Close note</button></form>{% endif %}
+    {% else %}<span class="community-closed-label">Closed</span>{% endif %}
+  </article>
+{% empty %}
+  <div class="community-empty"><span>🪴</span><h3>The noticeboard is ready</h3><p>Be the first to offer an extra ingredient, ask for something small, or plan a shared meal.</p></div>
+{% endfor %}
+</section>
+{% if actor.role == 'OWNER' %}<details class="community-leave"><summary>Community membership settings</summary><form method="post" action="{% url 'community:leave' %}">{% csrf_token %}<button type="submit">Disconnect this household</button></form><p>Your private household data remains unchanged.</p></details>{% endif %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Join your building | Hestia{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
+{% block content %}
+<section class="community-join-shell">
+  <div class="community-building-art" aria-hidden="true">
+    <span class="community-sun"></span>
+    <div class="community-building">
+      <span>🏠</span><span>🌿</span><span>🍲</span><span>💬</span><span>🥕</span><span>☕</span>
+    </div>
+  </div>
+  <div class="community-join-card">
+    <p class="community-eyebrow">A little more neighborly</p>
+    <h1>Meet your building</h1>
+    <p>Join the private community for your apartment building. Your groceries, expenses, tasks and receipts stay inside <strong>{{ actor.workspace.name }}</strong>.</p>
+    {% if messages %}<ul class="community-messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+    <form method="post" action="{% url 'community:join' %}" class="community-pass-form">
+      {% csrf_token %}
+      <label for="{{ form.apartment_pass.id_for_label }}">Enter your apartment pass</label>
+      {{ form.apartment_pass }}
+      <button type="submit">Open the lobby</button>
+    </form>
+    <div class="community-trust-note"><span>🔐</span><p><strong>Addresses never unlock a community.</strong><br>Your property manager provides a one-time apartment pass. Only a household owner can use it.</p></div>
+    {% if user.is_staff or user.managed_building_communities.exists %}<a class="community-manager-link" href="{% url 'community:manage' %}">Property manager access desk →</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load static %}
+{% block title %}Community access desk | Hestia{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
+{% block content %}
+<section class="community-manager-hero"><p class="community-eyebrow">Property manager access desk</p><h1>Welcome residents safely</h1><p>Create one-time passes for verified apartments and see which households are connected.</p></section>
+{% if messages %}<ul class="community-messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+{% if new_pass %}<section class="community-new-pass"><p class="community-eyebrow">Apartment {{ new_pass_apartment }}</p><h2>Copy this pass now</h2><code>{{ new_pass }}</code><p>For safety, Hestia will not show this pass again.</p></section>{% endif %}
+{% if user.is_staff %}<details class="community-admin-create"><summary>＋ Create a verified building</summary><form method="post" action="{% url 'community:create-building' %}" class="community-form-grid">{% csrf_token %}{{ building_form.as_div }}<button type="submit">Create and assign manager</button></form></details>{% endif %}
+<section class="community-managed-buildings">
+{% for community in communities %}<article class="community-managed-card"><header><div><p class="community-eyebrow">Verified building</p><h2>{{ community.name }}</h2><p>{{ community.address_label }}</p></div><span>{{ community.connected_households.all|length }} apartments</span></header>
+  <form method="post" action="{% url 'community:new-pass' %}" class="community-inline-pass">{% csrf_token %}<input type="hidden" name="community_id" value="{{ community.pk }}"><label>Apartment<input name="apartment_label" maxlength="40" required placeholder="e.g. 4B"></label><button type="submit">Create one-time pass</button></form>
+  <div class="community-apartment-list">{% for connection in community.connected_households.all %}{% if connection.is_active %}<div><span>🚪 {{ connection.apartment_label }} · {{ connection.workspace.name }}</span><form method="post" action="{% url 'community:remove-household' connection.pk %}">{% csrf_token %}<button type="submit">Remove access</button></form></div>{% endif %}{% empty %}<p>No apartments connected yet.</p>{% endfor %}</div>
+</article>{% empty %}<div class="community-empty"><span>🏢</span><h3>No building is assigned to this account</h3><p>Ask a staff administrator to verify and assign your property.</p></div>{% endfor %}
+</section>
+{% endblock %}
