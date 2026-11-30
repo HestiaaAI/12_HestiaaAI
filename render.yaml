@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hestia-household-pilot
+    runtime: python
+    plan: free
+    region: ohio
+    autoDeployTrigger: "off"
+    buildCommand: pip install -r requirements-render.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn hestia_config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: hestia_config.settings.render
+      - key: PYTHON_VERSION
+        value: 3.14.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
