@@ -76,6 +76,36 @@ class CommunityPost(models.Model):
     class Meta:
         ordering = ("-created_at", "-pk")
 
+    def response_choices(self):
+        if self.kind == self.Kind.OFFER:
+            return (
+                (PostParticipation.Response.INTERESTED, "I’d like some"),
+                (PostParticipation.Response.JOINING, "I can pick it up"),
+            )
+        if self.kind == self.Kind.REQUEST:
+            return (
+                (PostParticipation.Response.BRINGING, "I can bring it"),
+                (PostParticipation.Response.INTERESTED, "I may be able to help"),
+            )
+        return (
+            (PostParticipation.Response.JOINING, "I’m joining"),
+            (PostParticipation.Response.BRINGING, "I’m joining and bringing something"),
+        )
+
+    def response_heading(self):
+        return {
+            self.Kind.OFFER: "I’d like this",
+            self.Kind.REQUEST: "I can help",
+            self.Kind.GATHERING: "I’m joining",
+        }[self.kind]
+
+    def response_detail_label(self):
+        return {
+            self.Kind.OFFER: "How much would you like, and when can you collect it?",
+            self.Kind.REQUEST: "How can you help?",
+            self.Kind.GATHERING: "What will you bring?",
+        }[self.kind]
+
 
 class PostParticipation(models.Model):
     class Response(models.TextChoices):

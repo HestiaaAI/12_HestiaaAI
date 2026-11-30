@@ -17,8 +17,14 @@ class CommunityPostForm(forms.Form):
 
 
 class ResponseForm(forms.Form):
-    response = forms.ChoiceField(choices=PostParticipation.Response.choices)
-    contribution = forms.CharField(max_length=160, required=False, label="What will you bring or help with?")
+    response = forms.ChoiceField(choices=())
+    contribution = forms.CharField(max_length=160, required=False)
+
+    def __init__(self, *args, post_kind, **kwargs):
+        super().__init__(*args, **kwargs)
+        post = CommunityPost(kind=post_kind)
+        self.fields["response"].choices = post.response_choices()
+        self.fields["contribution"].label = post.response_detail_label()
 
 
 class BuildingForm(forms.Form):

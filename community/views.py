@@ -40,7 +40,7 @@ def home(request):
         "actor": actor, "connection": connection,
         "open_posts": posts.filter(status=CommunityPost.Status.OPEN),
         "done_posts": posts.filter(status=CommunityPost.Status.CLOSED),
-        "post_form": CommunityPostForm(), "response_form": ResponseForm(),
+        "post_form": CommunityPostForm(),
         "connected_count": connection.community.connected_households.filter(is_active=True).count(),
     })
 
@@ -78,7 +78,7 @@ def new_post(request):
 def respond(request, post_id):
     actor = require_household(request)
     post = get_object_or_404(CommunityPost, pk=post_id)
-    form = ResponseForm(request.POST)
+    form = ResponseForm(request.POST, post_kind=post.kind)
     if form.is_valid():
         respond_to_post(actor=actor, post=post, **form.cleaned_data)
         messages.success(request, "Your response was added.")
@@ -105,7 +105,7 @@ def event_room(request, post_id):
     ).select_related("member", "member__user")
     return render(request, "community/event_room.html", {
         "actor": actor, "connection": connection, "post": post,
-        "attendees": attendees, "response_form": ResponseForm(),
+        "attendees": attendees, "response_form": ResponseForm(post_kind=post.kind),
         "chat_messages": post.chat_messages.select_related("author", "author__user"),
     })
 

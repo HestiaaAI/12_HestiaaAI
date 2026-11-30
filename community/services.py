@@ -119,6 +119,8 @@ def respond_to_post(*, actor, post, response, contribution=""):
         raise PermissionDenied("This post is not available to your household.")
     if response not in PostParticipation.Response.values:
         raise ValidationError("Choose a valid response.")
+    if response not in {value for value, _ in post.response_choices()}:
+        raise ValidationError("That response does not fit this post.")
     result, _ = PostParticipation.objects.update_or_create(
         post=post, member=actor,
         defaults={"response": response, "contribution": (contribution or "").strip()[:160]},

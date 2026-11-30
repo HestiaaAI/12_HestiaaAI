@@ -49,9 +49,26 @@ class CommunityServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             respond_to_post(actor=self.neighbor, post=post, response="INTERESTED")
         self.join(self.neighbor, "4B")
-        response = respond_to_post(actor=self.neighbor, post=post, response="BRINGING", contribution="Vegetables")
-        self.assertEqual(response.contribution, "Vegetables")
+        response = respond_to_post(actor=self.neighbor, post=post, response="INTERESTED", contribution="Two, please")
+        self.assertEqual(response.contribution, "Two, please")
         self.assertEqual(PostParticipation.objects.filter(post=post).count(), 1)
+
+    def test_each_post_kind_accepts_only_relevant_responses(self):
+        self.join(self.owner, "3A")
+        self.join(self.neighbor, "4B")
+        offer = create_post(actor=self.owner, kind="OFFER", title="Extra lemons", body="Take a few")
+        request = create_post(actor=self.owner, kind="REQUEST", title="Need sugar", body="One cup")
+        gathering = create_post(
+            actor=self.owner, kind="GATHERING", title="Rice night", body="Join us",
+            event_at=timezone.now() + timedelta(days=1), location="Common room",
+        )
+
+        with self.assertRaisesMessage(ValidationError, "does not fit this post"):
+            respond_to_post(actor=self.neighbor, post=offer, response="BRINGING")
+        with self.assertRaisesMessage(ValidationError, "does not fit this post"):
+            respond_to_post(actor=self.neighbor, post=request, response="JOINING")
+        with self.assertRaisesMessage(ValidationError, "does not fit this post"):
+            respond_to_post(actor=self.neighbor, post=gathering, response="INTERESTED")
 
     def test_request_moves_to_done_when_neighbor_is_bringing_it(self):
         self.join(self.owner, "3A")
@@ -189,13 +206,30 @@ class CommunityViewTests(TestCase):
         self.connect(self.neighbor, "2B")
         post = create_post(actor=self.owner, kind="OFFER", title="Extra rice", body="Two portions")
         self.client.force_login(self.neighbor_user)
-        response = self.client.post(reverse("community:respond", args=[post.pk]), {"response": "BRINGING", "contribution": "Dal"})
+        response = self.client.post(reverse("community:respond", args=[post.pk]), {"response": "INTERESTED", "contribution": "Two portions"})
         self.assertRedirects(response, reverse("community:home"))
         self.client.force_login(self.owner_user)
         response = self.client.post(reverse("community:close-post", args=[post.pk]))
         self.assertRedirects(response, reverse("community:home"))
         post.refresh_from_db()
         self.assertEqual(post.status, CommunityPost.Status.CLOSED)
+
+    def test_feed_uses_different_response_language_for_each_post_type(self):
+        self.connect(self.owner, "2A")
+        create_post(actor=self.owner, kind="OFFER", title="Extra lemons", body="Take two")
+        create_post(actor=self.owner, kind="REQUEST", title="Need sugar", body="One cup")
+        create_post(
+            actor=self.owner, kind="GATHERING", title="Rice night", body="Join us",
+            event_at=timezone.now() + timedelta(days=1), location="Common room",
+        )
+        self.client.force_login(self.owner_user)
+        response = self.client.get(reverse("community:home"))
+        self.assertContains(response, "I’d like some")
+        self.assertContains(response, "How much would you like")
+        self.assertContains(response, "I can bring it")
+        self.assertContains(response, "How can you help")
+        self.assertContains(response, "I’m joining")
+        self.assertContains(response, "What will you bring")
 
     def test_feed_separates_open_and_done_without_response_details(self):
         self.connect(self.owner, "2A")
