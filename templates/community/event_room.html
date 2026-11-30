@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load static avatars %}
+{% block title %}{{ post.title }} | Hestia Community{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}"><link rel="stylesheet" href="{% static 'css/community-event.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
+{% block content %}
+<a class="community-back" href="{% url 'community:home' %}">← Back to {{ connection.community.name }}</a>
+<section class="event-room-hero">
+  <div class="event-date-ticket"><span>{{ post.event_at|date:"M" }}</span><strong>{{ post.event_at|date:"j" }}</strong><small>{{ post.event_at|date:"g:i A" }}</small></div>
+  <div><p class="community-eyebrow">Community gathering</p><h1>{{ post.title }}</h1><p>{{ post.body }}</p><div class="event-place-row"><span>📍 {{ post.location }}</span><span>🏠 Hosted by {{ post.household.name }}{% if post.host_apartment %} · Apartment {{ post.host_apartment }}{% endif %}</span></div></div>
+</section>
+{% if messages %}<ul class="community-messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<div class="event-room-layout">
+  <aside class="event-guest-panel">
+    <p class="community-eyebrow">The table so far</p><h2>Who’s coming</h2>
+    <div class="event-person event-person--host"><span class="profile-avatar">{% face_avatar post.author.user %}</span><div><strong>{{ post.author.display_name }}</strong><small>Host · {{ post.host_apartment }}</small></div><span>🏡</span></div>
+    {% for item in attendees %}<div class="event-person"><span class="profile-avatar">{% face_avatar item.member.user %}</span><div><strong>{{ item.member.display_name }}</strong><small>{{ item.get_response_display }}{% if item.contribution %} · bringing {{ item.contribution }}{% endif %}</small></div><span>{% if item.response == 'BRINGING' %}🧺{% else %}✓{% endif %}</span></div>{% empty %}<p class="event-empty-guests">No neighbors have joined yet.</p>{% endfor %}
+    {% if post.status == 'OPEN' %}<details class="event-join-form"><summary>＋ Join or update my plan</summary><form method="post" action="{% url 'community:respond' post.pk %}">{% csrf_token %}{{ response_form.as_div }}<input type="hidden" name="next" value="event"><button type="submit">Save my plan</button></form></details>{% endif %}
+  </aside>
+  <section class="event-chat-panel" data-chat-url="{% url 'community:event-chat' post.pk %}">
+    <header><div><p class="community-eyebrow">Live event chat</p><h2>Plan it together</h2></div><span class="event-live-pill"><i></i> Live</span></header>
+    <div class="event-chat-stream" id="event-chat-stream" aria-live="polite">
+      {% for item in chat_messages %}<div class="event-chat-message{% if item.author_id == actor.pk %} is-mine{% endif %}" data-message-id="{{ item.pk }}"><strong>{{ item.author.display_name }}</strong><p>{{ item.message }}</p><time>{{ item.created_at|date:"g:i A" }}</time></div>{% empty %}<div class="event-chat-empty" id="event-chat-empty"><span>💬</span><p>Start the conversation. Ask what’s needed or share what you’re bringing.</p></div>{% endfor %}
+    </div>
+    {% if post.status == 'OPEN' %}<form method="post" action="{% url 'community:event-chat-send' post.pk %}" class="event-chat-compose" id="event-chat-compose">{% csrf_token %}<label class="sr-only" for="event-message">Message</label><input id="event-message" name="message" maxlength="500" required placeholder="Write to the group…" autocomplete="off"><button type="submit">Send ↑</button></form>{% else %}<p class="community-closed-label">This event chat is closed.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/community-chat.js' %}" defer></script>{% endblock %}

@@ -24,6 +24,7 @@ from hestia_config.views import HomePageView
 from workflows.ask_hestia_views import ask_hestia_page
 
 urlpatterns = [
+    path("community/", include("community.urls")),
     path("analytics/ai/", ai_analytics_dashboard, name="ai-analytics"),
     path("groceries/", include("inventory.urls")),
     path("tasks/ask/", ask_hestia_page, name="ask-hestia"),

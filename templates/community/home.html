@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load static avatars %}
+{% block title %}{{ connection.community.name }} community | Hestia{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}"><link rel="stylesheet" href="{% static 'css/community-event.css' %}">{% endblock %}
+{% block home_theme_banner %}{% endblock %}
+{% block content %}
+<section class="community-hero">
+  <div><p class="community-eyebrow">{{ connection.apartment_label }} · {{ connected_count }} homes connected</p><h1>{{ connection.community.name }}</h1><p>A shared lobby for useful things, small asks and plans worth joining.</p></div>
+  <div class="community-window-grid" aria-hidden="true"><span>🌿</span><span>🍚</span><span>💡</span><span>🥧</span><span>☕</span><span>🎶</span></div>
+</section>
+{% if messages %}<ul class="community-messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+<section class="community-toolbar">
+  <div><p class="community-eyebrow">Neighbor noticeboard</p><h2>What’s happening nearby</h2></div>
+  <details class="community-compose"><summary>＋ Pin a new note</summary>
+    <form method="post" action="{% url 'community:new-post' %}" class="community-form-grid">
+      {% csrf_token %}{{ post_form.as_div }}<button type="submit">Share with the building</button>
+      <p class="community-form-note">Only this note is shared. Hestia never attaches your household inventory, expenses or receipts.</p>
+    </form>
+  </details>
+</section>
+<section class="community-board-section">
+  <div class="community-board-heading"><div><span class="community-board-dot"></span><h2>Still happening</h2></div><span>{{ open_posts|length }} active</span></div>
+  <section class="community-feed">
+  {% for post in open_posts %}{% include "community/_post_card.html" with is_done=False %}{% empty %}
+  <div class="community-empty"><span>🪴</span><h3>The noticeboard is ready</h3><p>Be the first to offer an extra ingredient, ask for something small, or plan a shared meal.</p></div>
+  {% endfor %}
+  </section>
+</section>
+{% if done_posts %}<details class="community-done-section"><summary><span>✓ Done</span><small>{{ done_posts|length }} completed</small></summary><section class="community-feed community-feed--done">{% for post in done_posts %}{% include "community/_post_card.html" with is_done=True %}{% endfor %}</section></details>{% endif %}
+{% if actor.role == 'OWNER' %}<details class="community-leave"><summary>Community membership settings</summary><form method="post" action="{% url 'community:leave' %}">{% csrf_token %}<button type="submit">Disconnect this household</button></form><p>Your private household data remains unchanged.</p></details>{% endif %}
+{% endblock %}
