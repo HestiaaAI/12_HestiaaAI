@@ -17,26 +17,14 @@
     </form>
   </details>
 </section>
-<section class="community-feed">
-{% for post in posts %}
-  <article class="community-post community-post--{{ post.kind|lower }}{% if post.status == 'CLOSED' %} community-post--closed{% endif %}">
-    <header><span class="community-post-icon">{% if post.kind == 'OFFER' %}🥕{% elif post.kind == 'REQUEST' %}🫙{% else %}🍲{% endif %}</span><div><p class="community-post-kind">{{ post.get_kind_display }}</p><h3>{{ post.title }}</h3></div><span class="community-apartment">{{ post.household.name }}</span></header>
-    <p>{{ post.body }}</p>
-    {% if post.quantity_details %}<p class="community-detail">📦 {{ post.quantity_details }}</p>{% endif %}
-    {% if post.event_at %}<p class="community-detail">🗓 {{ post.event_at|date:"D, M j · g:i A" }}</p>{% endif %}
-    {% if post.kind == 'GATHERING' %}<p class="community-detail">🏠 Hosted by {{ post.household.name }}{% if post.host_apartment %} · Apartment {{ post.host_apartment }}{% endif %}</p>{% endif %}
-    {% if post.location %}<p class="community-detail">📍 {{ post.location }}</p>{% endif %}
-    <div class="community-byline"><span class="profile-avatar">{% face_avatar post.author.user %}</span><span>{{ post.author.display_name }} · {{ post.created_at|timesince }} ago</span></div>
-    {% if post.kind != 'GATHERING' and post.responses.all %}<div class="community-response-list">{% for item in post.responses.all %}<span>{% face_avatar item.member.user %} {{ item.member.display_name }} · {{ item.get_response_display }}{% if item.contribution %}: {{ item.contribution }}{% endif %}</span>{% endfor %}</div>{% endif %}
-    {% if post.status == 'OPEN' %}
-      {% if post.kind == 'GATHERING' %}<a class="community-open-room" href="{% url 'community:event-room' post.pk %}">Open event room <span>→</span></a>{% endif %}
-      <details class="community-response"><summary>I’m in / I can help</summary><form method="post" action="{% url 'community:respond' post.pk %}">{% csrf_token %}{{ response_form.as_div }}<button type="submit">Add my response</button></form></details>
-      {% if post.author_id == actor.pk %}<form method="post" action="{% url 'community:close-post' post.pk %}" class="community-close">{% csrf_token %}<button type="submit">Close note</button></form>{% endif %}
-    {% else %}<span class="community-closed-label">Closed</span>{% endif %}
-  </article>
-{% empty %}
+<section class="community-board-section">
+  <div class="community-board-heading"><div><span class="community-board-dot"></span><h2>Still happening</h2></div><span>{{ open_posts|length }} active</span></div>
+  <section class="community-feed">
+  {% for post in open_posts %}{% include "community/_post_card.html" with is_done=False %}{% empty %}
   <div class="community-empty"><span>🪴</span><h3>The noticeboard is ready</h3><p>Be the first to offer an extra ingredient, ask for something small, or plan a shared meal.</p></div>
-{% endfor %}
+  {% endfor %}
+  </section>
 </section>
+{% if done_posts %}<details class="community-done-section"><summary><span>✓ Done</span><small>{{ done_posts|length }} completed</small></summary><section class="community-feed community-feed--done">{% for post in done_posts %}{% include "community/_post_card.html" with is_done=True %}{% endfor %}</section></details>{% endif %}
 {% if actor.role == 'OWNER' %}<details class="community-leave"><summary>Community membership settings</summary><form method="post" action="{% url 'community:leave' %}">{% csrf_token %}<button type="submit">Disconnect this household</button></form><p>Your private household data remains unchanged.</p></details>{% endif %}
 {% endblock %}

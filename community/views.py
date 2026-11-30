@@ -35,9 +35,11 @@ def home(request):
         return render(request, "community/join.html", {"form": ApartmentPassForm(), "actor": actor})
     posts = CommunityPost.objects.filter(community=connection.community).select_related(
         "author", "author__user", "household"
-    ).prefetch_related("responses", "responses__member", "responses__member__user")
+    )
     return render(request, "community/home.html", {
-        "actor": actor, "connection": connection, "posts": posts,
+        "actor": actor, "connection": connection,
+        "open_posts": posts.filter(status=CommunityPost.Status.OPEN),
+        "done_posts": posts.filter(status=CommunityPost.Status.CLOSED),
         "post_form": CommunityPostForm(), "response_form": ResponseForm(),
         "connected_count": connection.community.connected_households.filter(is_active=True).count(),
     })

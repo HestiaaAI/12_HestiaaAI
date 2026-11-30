@@ -1,0 +1,15 @@
+{% load avatars %}
+<article class="community-post community-post--{{ post.kind|lower }}{% if is_done %} community-post--closed{% endif %}">
+  <header><span class="community-post-icon">{% if post.kind == 'OFFER' %}🥕{% elif post.kind == 'REQUEST' %}🫙{% else %}🍲{% endif %}</span><div><p class="community-post-kind">{{ post.get_kind_display }}</p><h3>{{ post.title }}</h3></div><span class="community-apartment">{{ post.household.name }}</span></header>
+  <p>{{ post.body }}</p>
+  {% if post.quantity_details %}<p class="community-detail">📦 {{ post.quantity_details }}</p>{% endif %}
+  {% if post.event_at %}<p class="community-detail">🗓 {{ post.event_at|date:"D, M j · g:i A" }}</p>{% endif %}
+  {% if post.kind == 'GATHERING' %}<p class="community-detail">🏠 Hosted by {{ post.household.name }}{% if post.host_apartment %} · Apartment {{ post.host_apartment }}{% endif %}</p>{% endif %}
+  {% if post.location %}<p class="community-detail">📍 {{ post.location }}</p>{% endif %}
+  <div class="community-byline"><span class="profile-avatar">{% face_avatar post.author.user %}</span><span>{{ post.author.display_name }} · {{ post.created_at|timesince }} ago</span></div>
+  {% if post.kind == 'GATHERING' %}<a class="community-open-room" href="{% url 'community:event-room' post.pk %}">{% if is_done %}View event room{% else %}Open event room{% endif %} <span>→</span></a>{% endif %}
+  {% if not is_done %}
+    <details class="community-response"><summary>I’m in / I can help</summary><form method="post" action="{% url 'community:respond' post.pk %}">{% csrf_token %}{{ response_form.as_div }}<button type="submit">Add my response</button></form></details>
+    {% if post.author_id == actor.pk %}<form method="post" action="{% url 'community:close-post' post.pk %}" class="community-close">{% csrf_token %}<button type="submit">Close note</button></form>{% endif %}
+  {% else %}<span class="community-closed-label">✓ Done</span>{% endif %}
+</article>

@@ -123,6 +123,9 @@ def respond_to_post(*, actor, post, response, contribution=""):
         post=post, member=actor,
         defaults={"response": response, "contribution": (contribution or "").strip()[:160]},
     )
+    if post.kind == CommunityPost.Kind.REQUEST and response == PostParticipation.Response.BRINGING:
+        post.status = CommunityPost.Status.CLOSED
+        post.save(update_fields=("status",))
     return result
 
 

@@ -53,6 +53,14 @@ class CommunityServiceTests(TestCase):
         self.assertEqual(response.contribution, "Vegetables")
         self.assertEqual(PostParticipation.objects.filter(post=post).count(), 1)
 
+    def test_request_moves_to_done_when_neighbor_is_bringing_it(self):
+        self.join(self.owner, "3A")
+        self.join(self.neighbor, "4B")
+        post = create_post(actor=self.owner, kind="REQUEST", title="Need sugar", body="One cup for baking")
+        respond_to_post(actor=self.neighbor, post=post, response="BRINGING", contribution="Sugar")
+        post.refresh_from_db()
+        self.assertEqual(post.status, CommunityPost.Status.CLOSED)
+
     def test_gathering_requires_a_date_and_location(self):
         self.join(self.owner, "3A")
         with self.assertRaises(ValidationError):
@@ -188,6 +196,20 @@ class CommunityViewTests(TestCase):
         self.assertRedirects(response, reverse("community:home"))
         post.refresh_from_db()
         self.assertEqual(post.status, CommunityPost.Status.CLOSED)
+
+    def test_feed_separates_open_and_done_without_response_details(self):
+        self.connect(self.owner, "2A")
+        self.connect(self.neighbor, "2B")
+        open_post = create_post(actor=self.owner, kind="OFFER", title="Extra lemons", body="Take two")
+        done_post = create_post(actor=self.owner, kind="REQUEST", title="Need sugar", body="One cup")
+        respond_to_post(actor=self.neighbor, post=done_post, response="BRINGING", contribution="Sugar")
+        self.client.force_login(self.owner_user)
+        response = self.client.get(reverse("community:home"))
+        self.assertContains(response, "Still happening")
+        self.assertContains(response, "Done")
+        self.assertContains(response, open_post.title)
+        self.assertContains(response, done_post.title)
+        self.assertNotContains(response, "Noor · Bringing something")
 
     def test_staff_bootstraps_building_and_manager_issues_pass(self):
         self.client.force_login(self.staff)

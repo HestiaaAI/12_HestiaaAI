@@ -69,6 +69,20 @@
 .community-open-room span { font-size: 1.25rem; }
 .community-back { color: #27594f; display: inline-block; font-weight: 800; margin-bottom: 1rem; }
 
+.community-board-section { margin-bottom: 1.5rem; }
+.community-board-heading { align-items: center; display: flex; justify-content: space-between; margin: 0 0 .8rem; }
+.community-board-heading > div { align-items: center; display: flex; gap: .65rem; }
+.community-board-heading h2 { color: #214b42; font-size: 1.25rem; margin: 0; }
+.community-board-heading > span { color: #718177; font-size: .84rem; font-weight: 800; }
+.community-board-dot { background: #e4aa7e; border: 4px solid #f7dfcc; border-radius: 50%; height: 14px; width: 14px; }
+.community-done-section { background: #e8efe3; border: 1px solid #d2dccd; border-radius: 24px; margin: 1.25rem 0 2rem; padding: 1rem; }
+.community-done-section > summary { align-items: center; color: #27594f; cursor: pointer; display: flex; font-weight: 900; justify-content: space-between; list-style: none; padding: .35rem .45rem; }
+.community-done-section > summary::-webkit-details-marker { display: none; }
+.community-done-section > summary small { color: #718177; font-weight: 800; }
+.community-feed--done { margin: 1rem 0 0; }
+.community-feed--done .community-post { box-shadow: 0 7px 0 rgba(39, 89, 79, .08); }
+.community-feed--done .community-closed-label { align-self: flex-start; background: #dcebdc; border-radius: 999px; color: #27594f; font-weight: 900; padding: .5rem .75rem; }
+
 .event-room-hero {
   align-items: center;
   background: linear-gradient(135deg, #f5d4bd 0 42%, #e3eddf 42% 100%);
