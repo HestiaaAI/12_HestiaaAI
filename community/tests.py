@@ -1,13 +1,15 @@
 import hashlib
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from households.models import Membership, Workspace
 
-from .models import ApartmentInvite, BuildingCommunity, CommunityHousehold, CommunityPost, PostParticipation
+from .models import ApartmentInvite, BuildingCommunity, CommunityChatMessage, CommunityHousehold, CommunityPost, PostParticipation
 from .services import CommunityError, claim_apartment_pass, create_apartment_pass, create_post, respond_to_post
 
 
@@ -50,6 +52,11 @@ class CommunityServiceTests(TestCase):
         response = respond_to_post(actor=self.neighbor, post=post, response="BRINGING", contribution="Vegetables")
         self.assertEqual(response.contribution, "Vegetables")
         self.assertEqual(PostParticipation.objects.filter(post=post).count(), 1)
+
+    def test_gathering_requires_a_date_and_location(self):
+        self.join(self.owner, "3A")
+        with self.assertRaises(ValidationError):
+            create_post(actor=self.owner, kind="GATHERING", title="Rice night", body="Join us")
 
     def test_private_household_records_are_not_part_of_post_model(self):
         private_names = {"expense", "receipt", "inventory", "task"}
@@ -107,12 +114,55 @@ class CommunityViewTests(TestCase):
         self.assertRedirects(response, reverse("community:home"))
         response = self.client.post(reverse("community:new-post"), {
             "kind": "GATHERING", "title": "Rice night", "body": "Rice for six",
-            "location": "Common room",
+            "location": "Common room", "event_at": "2026-12-03T19:00",
         })
         self.assertRedirects(response, reverse("community:home"))
         response = self.client.get(reverse("community:home"))
         self.assertContains(response, "Rice night")
         self.assertContains(response, "Neighbor noticeboard")
+
+    def test_event_room_shows_when_where_attendees_and_contributions(self):
+        self.connect(self.owner, "2A")
+        self.connect(self.neighbor, "2B")
+        event_at = timezone.now() + timedelta(days=2)
+        post = create_post(
+            actor=self.owner, kind="GATHERING", title="Rice night", body="Rice for six",
+            event_at=event_at, location="Common room",
+        )
+        respond_to_post(actor=self.neighbor, post=post, response="BRINGING", contribution="Roasted vegetables")
+        self.client.force_login(self.owner_user)
+        response = self.client.get(reverse("community:event-room", args=[post.pk]))
+        self.assertContains(response, "Rice night")
+        self.assertContains(response, event_at.strftime("%b"))
+        self.assertContains(response, "Hosted by Home 2A")
+        self.assertContains(response, "Apartment 2A")
+        self.assertContains(response, "Noor")
+        self.assertContains(response, "Roasted vegetables")
+
+    def test_event_chat_is_live_json_and_building_private(self):
+        self.connect(self.owner, "2A")
+        self.connect(self.neighbor, "2B")
+        post = create_post(
+            actor=self.owner, kind="GATHERING", title="Potluck", body="Bring a plate",
+            event_at=timezone.now() + timedelta(days=1), location="Courtyard",
+        )
+        self.client.force_login(self.neighbor_user)
+        response = self.client.post(reverse("community:event-chat-send", args=[post.pk]), {"message": "I can bring salad"})
+        self.assertRedirects(response, reverse("community:event-room", args=[post.pk]))
+        message = CommunityChatMessage.objects.get(post=post)
+        self.assertEqual(message.author, self.neighbor)
+        response = self.client.get(reverse("community:event-chat", args=[post.pk]), {"after": 0})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["messages"][0]["message"], "I can bring salad")
+        self.assertEqual(response.json()["messages"][0]["author"], "Noor")
+        response = self.client.post(
+            reverse("community:event-chat-send", args=[post.pk]),
+            {"message": "Should I bring bowls too?"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["message"]["message"], "Should I bring bowls too?")
+        self.assertTrue(response.json()["message"]["mine"])
 
     def test_other_building_posts_are_never_visible(self):
         self.connect(self.owner, "2A")

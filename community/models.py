@@ -69,6 +69,7 @@ class CommunityPost(models.Model):
     quantity_details = models.CharField(max_length=120, blank=True)
     event_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=120, blank=True)
+    host_apartment = models.CharField(max_length=40, blank=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -90,3 +91,13 @@ class PostParticipation(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("post", "member"), name="one_response_per_member_per_post")]
+
+
+class CommunityChatMessage(models.Model):
+    post = models.ForeignKey(CommunityPost, on_delete=models.CASCADE, related_name="chat_messages")
+    author = models.ForeignKey(Membership, on_delete=models.PROTECT, related_name="community_chat_messages")
+    message = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")

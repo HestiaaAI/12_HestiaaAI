@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static avatars %}
 {% block title %}{{ connection.community.name }} community | Hestia{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/community.css' %}"><link rel="stylesheet" href="{% static 'css/community-event.css' %}">{% endblock %}
 {% block home_theme_banner %}{% endblock %}
 {% block content %}
 <section class="community-hero">
@@ -24,10 +24,12 @@
     <p>{{ post.body }}</p>
     {% if post.quantity_details %}<p class="community-detail">📦 {{ post.quantity_details }}</p>{% endif %}
     {% if post.event_at %}<p class="community-detail">🗓 {{ post.event_at|date:"D, M j · g:i A" }}</p>{% endif %}
+    {% if post.kind == 'GATHERING' %}<p class="community-detail">🏠 Hosted by {{ post.household.name }}{% if post.host_apartment %} · Apartment {{ post.host_apartment }}{% endif %}</p>{% endif %}
     {% if post.location %}<p class="community-detail">📍 {{ post.location }}</p>{% endif %}
     <div class="community-byline"><span class="profile-avatar">{% face_avatar post.author.user %}</span><span>{{ post.author.display_name }} · {{ post.created_at|timesince }} ago</span></div>
     {% if post.responses.all %}<div class="community-response-list">{% for item in post.responses.all %}<span>{% face_avatar item.member.user %} {{ item.member.display_name }} · {{ item.get_response_display }}{% if item.contribution %}: {{ item.contribution }}{% endif %}</span>{% endfor %}</div>{% endif %}
     {% if post.status == 'OPEN' %}
+      {% if post.kind == 'GATHERING' %}<a class="community-open-room" href="{% url 'community:event-room' post.pk %}">Open event room <span>→</span></a>{% endif %}
       <details class="community-response"><summary>I’m in / I can help</summary><form method="post" action="{% url 'community:respond' post.pk %}">{% csrf_token %}{{ response_form.as_div }}<button type="submit">Add my response</button></form></details>
       {% if post.author_id == actor.pk %}<form method="post" action="{% url 'community:close-post' post.pk %}" class="community-close">{% csrf_token %}<button type="submit">Close note</button></form>{% endif %}
     {% else %}<span class="community-closed-label">Closed</span>{% endif %}

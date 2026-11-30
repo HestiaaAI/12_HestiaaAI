@@ -10,7 +10,7 @@ from django.views.decorators.debug import sensitive_variables
 
 from households.models import Membership, Workspace
 
-from .models import ApartmentInvite, BuildingCommunity, CommunityHousehold, CommunityPost, PostParticipation
+from .models import ApartmentInvite, BuildingCommunity, CommunityChatMessage, CommunityHousehold, CommunityPost, PostParticipation
 
 
 class CommunityError(Exception):
@@ -100,11 +100,14 @@ def create_post(*, actor, kind, title, body, quantity_details="", event_at=None,
     title, body = (title or "").strip(), (body or "").strip()
     if not title or not body:
         raise ValidationError("Add a title and message.")
+    location = (location or "").strip()
+    if kind == CommunityPost.Kind.GATHERING and (event_at is None or not location):
+        raise ValidationError("Gatherings need a date, time and location.")
     return CommunityPost.objects.create(
         community=connection.community, household=actor.workspace, author=actor,
         kind=kind, title=title[:120], body=body[:1000],
         quantity_details=(quantity_details or "").strip()[:120], event_at=event_at,
-        location=(location or "").strip()[:120],
+        location=location[:120], host_apartment=connection.apartment_label,
     )
 
 
@@ -121,3 +124,17 @@ def respond_to_post(*, actor, post, response, contribution=""):
         defaults={"response": response, "contribution": (contribution or "").strip()[:160]},
     )
     return result
+
+
+@transaction.atomic
+def send_chat_message(*, actor, post, message):
+    actor, connection = resident_connection(actor)
+    post = CommunityPost.objects.select_for_update().get(pk=post.pk)
+    if post.community_id != connection.community_id or post.kind != CommunityPost.Kind.GATHERING:
+        raise PermissionDenied("This event room is not available to your household.")
+    if post.status != CommunityPost.Status.OPEN:
+        raise PermissionDenied("This event chat is closed.")
+    message = (message or "").strip()
+    if not message:
+        raise ValidationError("Write a message first.")
+    return CommunityChatMessage.objects.create(post=post, author=actor, message=message[:500])

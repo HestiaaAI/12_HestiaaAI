@@ -2,15 +2,18 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.formats import date_format
+from django.utils.timezone import localtime
 from django.views.decorators.http import require_GET, require_POST
 
 from households.context import require_household
 from households.models import Membership
 
 from .forms import ApartmentPassForm, BuildingForm, CommunityPostForm, NewPassForm, ResponseForm
-from .models import BuildingCommunity, CommunityHousehold, CommunityPost
-from .services import CommunityError, claim_apartment_pass, create_apartment_pass, create_post, resident_connection, respond_to_post
+from .models import BuildingCommunity, CommunityHousehold, CommunityPost, PostParticipation
+from .services import CommunityError, claim_apartment_pass, create_apartment_pass, create_post, resident_connection, respond_to_post, send_chat_message
 
 
 def _connection_for(actor):
@@ -77,7 +80,67 @@ def respond(request, post_id):
     if form.is_valid():
         respond_to_post(actor=actor, post=post, **form.cleaned_data)
         messages.success(request, "Your response was added.")
+        if request.POST.get("next") == "event" and post.kind == CommunityPost.Kind.GATHERING:
+            return redirect("community:event-room", post_id=post.pk)
     return redirect("community:home")
+
+
+def _event_for_actor(actor, post_id):
+    actor, connection = resident_connection(actor)
+    post = get_object_or_404(
+        CommunityPost.objects.select_related("author", "author__user", "household", "community"),
+        pk=post_id, community_id=connection.community_id, kind=CommunityPost.Kind.GATHERING,
+    )
+    return actor, connection, post
+
+
+@login_required
+@require_GET
+def event_room(request, post_id):
+    actor, connection, post = _event_for_actor(require_household(request), post_id)
+    attendees = post.responses.filter(
+        response__in=(PostParticipation.Response.JOINING, PostParticipation.Response.BRINGING)
+    ).select_related("member", "member__user")
+    return render(request, "community/event_room.html", {
+        "actor": actor, "connection": connection, "post": post,
+        "attendees": attendees, "response_form": ResponseForm(),
+        "chat_messages": post.chat_messages.select_related("author", "author__user"),
+    })
+
+
+@login_required
+@require_POST
+def event_chat_send(request, post_id):
+    actor, _, post = _event_for_actor(require_household(request), post_id)
+    try:
+        item = send_chat_message(actor=actor, post=post, message=request.POST.get("message"))
+    except ValidationError as exc:
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"error": exc.messages[0]}, status=400)
+        messages.error(request, exc.messages[0])
+    else:
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return JsonResponse({"message": {
+                "id": item.pk, "author": item.author.display_name, "message": item.message,
+                "time": date_format(localtime(item.created_at), "g:i A"), "mine": True,
+            }})
+    return redirect("community:event-room", post_id=post.pk)
+
+
+@login_required
+@require_GET
+def event_chat(request, post_id):
+    _, _, post = _event_for_actor(require_household(request), post_id)
+    try:
+        after = max(0, int(request.GET.get("after", 0)))
+    except (TypeError, ValueError):
+        after = 0
+    rows = post.chat_messages.filter(pk__gt=after).select_related("author")[:100]
+    return JsonResponse({"messages": [{
+        "id": row.pk, "author": row.author.display_name, "message": row.message,
+        "time": date_format(localtime(row.created_at), "g:i A"),
+        "mine": row.author_id == request.active_membership.pk,
+    } for row in rows]})
 
 
 @login_required
