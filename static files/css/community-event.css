@@ -11,6 +11,60 @@
   text-decoration: none;
 }
 
+/* Keep the noticeboard tidy even when households write long notes. */
+.community-feed {
+  align-items: stretch;
+  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.community-post,
+.community-post--gathering {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  grid-column: auto;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.community-post header,
+.community-post header > div,
+.community-post > p,
+.community-byline,
+.community-response-list,
+.community-response-list span {
+  min-width: 0;
+}
+
+.community-post h3,
+.community-post > p,
+.community-apartment,
+.community-detail,
+.community-byline,
+.community-response-list span {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.community-post header > div { flex: 1; }
+.community-apartment {
+  flex: 0 1 38%;
+  line-height: 1.25;
+  max-width: 38%;
+  text-align: center;
+  white-space: normal;
+}
+
+.community-post .community-response,
+.community-post .community-closed-label,
+.community-post .community-close {
+  margin-top: auto;
+}
+
+.community-post .community-open-room + .community-response { margin-top: .75rem; }
+
 .community-open-room:hover { background: #173f38; color: #fffdf4; }
 .community-open-room span { font-size: 1.25rem; }
 .community-back { color: #27594f; display: inline-block; font-weight: 800; margin-bottom: 1rem; }
@@ -25,6 +79,11 @@
   grid-template-columns: 130px 1fr;
   padding: 1.8rem;
 }
+
+.event-room-hero > *,
+.event-room-layout > *,
+.event-chat-panel > *,
+.event-person > * { min-width: 0; }
 
 .event-room-hero h1 { color: #173f38; font-size: clamp(2rem, 5vw, 4rem); line-height: .98; margin: .2rem 0 .75rem; }
 .event-room-hero p { color: #50685e; margin: 0; max-width: 60ch; }
@@ -54,8 +113,8 @@
 .event-person { align-items: center; border-bottom: 1px solid #e3e1d4; display: grid; gap: .7rem; grid-template-columns: 46px 1fr auto; padding: .8rem 0; }
 .event-person .profile-avatar { height: 44px; width: 44px; }
 .event-person div { display: flex; flex-direction: column; }
-.event-person strong { color: #264d45; }
-.event-person small { color: #718177; }
+.event-person strong { color: #264d45; overflow-wrap: anywhere; }
+.event-person small { color: #718177; overflow-wrap: anywhere; }
 .event-person--host { background: #edf3e9; border: 0; border-radius: 18px; margin-bottom: .35rem; padding: .8rem; }
 .event-empty-guests { color: #718177; font-style: italic; }
 .event-join-form { border-top: 1px dashed #bdc9b6; margin-top: 1rem; padding-top: 1rem; }
@@ -83,10 +142,15 @@
 .event-chat-compose input { background: #f8f7ee; border: 1px solid #d8d8c9; border-radius: 999px; min-width: 0; padding: .85rem 1rem; }
 
 @media (max-width: 760px) {
+  .community-feed { grid-template-columns: 1fr; }
   .event-room-hero { grid-template-columns: 88px 1fr; padding: 1.15rem; }
   .event-date-ticket strong { font-size: 2.6rem; }
   .event-room-layout { grid-template-columns: 1fr; }
   .event-chat-panel { min-height: 420px; }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .community-feed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 480px) {
