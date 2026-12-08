@@ -492,7 +492,7 @@ def get_suggestions(text, membership=None):
     mode = getattr(settings, "HESTIA_BRAIN_DUMP_BACKEND", "local")
     if mode == "mock":
         return _mock_suggestions(text, membership)
-    if mode != "local":
+    if mode not in {"local", "groq"}:
         raise SuggestionsUnavailable()
 
     members = []

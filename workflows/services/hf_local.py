@@ -112,10 +112,38 @@ def _format_for_model(tokenizer, user_prompt: str) -> str:
     )
 
 
+def _use_groq() -> bool:
+    mode = getattr(settings, "HESTIA_BRAIN_DUMP_BACKEND", "local")
+    return mode == "groq"
+
+
+def _reported_model_id() -> str:
+    if _use_groq():
+        return getattr(settings, "GROQ_MODEL", "groq")
+    return _config()["model_id"]
+
+
 def _generate_raw(user_prompt: str, *, max_new_tokens: int | None = None) -> str:
+    cfg = _config()
+    token_budget = max_new_tokens or cfg["max_new_tokens"]
+    if _use_groq():
+        from workflows.services.brain_dump import SYSTEM_INSTRUCTION
+        from workflows.services.groq_llm import GroqLLMError, groq_complete
+
+        try:
+            return groq_complete(
+                [
+                    {"role": "system", "content": SYSTEM_INSTRUCTION},
+                    {"role": "user", "content": user_prompt},
+                ],
+                max_tokens=token_budget,
+                json_object=True,
+            )
+        except GroqLLMError as exc:
+            raise BrainDumpError(str(exc)) from exc
+
     import torch
 
-    cfg = _config()
     tokenizer, model = get_model()
     device = next(model.parameters()).device
     prompt = _format_for_model(tokenizer, user_prompt)
@@ -207,7 +235,7 @@ def extract_tasks(
                 return {
                     "tasks": [],
                     "warnings": [],
-                    "model_id": _config()["model_id"],
+                    "model_id": _reported_model_id(),
                     "raw": raw,
                     "shot_mode": mode,
                 }
@@ -228,7 +256,7 @@ def extract_tasks(
                     return {
                         "tasks": [],
                         "warnings": [],
-                        "model_id": _config()["model_id"],
+                        "model_id": _reported_model_id(),
                         "raw": raw,
                         "shot_mode": mode,
                     }
@@ -236,7 +264,7 @@ def extract_tasks(
         return {
             "tasks": tasks,
             "warnings": warnings,
-            "model_id": _config()["model_id"],
+            "model_id": _reported_model_id(),
             "raw": raw,
             "shot_mode": mode,
         }

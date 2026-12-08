@@ -12,6 +12,8 @@ GROQ_MODEL = env("GROQ_MODEL", default="openai/gpt-oss-20b")
 
 # Local task drafting provider (loaded only on explicit generation)
 HESTIA_BRAIN_DUMP_BACKEND = env("HESTIA_BRAIN_DUMP_BACKEND", default="local")
+# handbook Ask Hestia generator: local Qwen, or groq when Render cannot load Qwen.
+HESTIA_ASK_GENERATOR = env("HESTIA_ASK_GENERATOR", default="local")
 HESTIA_TASK_BREAKDOWN_CALLABLE = env("HESTIA_TASK_BREAKDOWN_CALLABLE", default="")
 HF_TOKEN = env("HF_TOKEN", default="")
 HF_BRAIN_DUMP_MODEL = env(
