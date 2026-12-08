@@ -83,14 +83,32 @@ def _generator(device):
     return load_causal_model(GENERATOR, device, dtype="auto")
 
 
-def _generate(question, sources):
-    import torch
+def _use_groq():
+    return getattr(settings, "HESTIA_ASK_GENERATOR", "local") == "groq"
 
-    tokenizer, model = _generator(getattr(settings, "HF_ASK_HESTIA_DEVICE", "cpu"))
-    # Put consecutive passages from the same topic back in reading order.
+
+def _generate(question, sources):
     if len({(source["document"], source["section"]) for source in sources}) == 1:
         sources = sorted(sources, key=lambda source: source["id"])
     context = "\n\n".join(source["text"] for source in sources)
+    user = f"Handbook:\n{context}\n\nQuestion: {question}\nAnswer using the handbook:"
+    if _use_groq():
+        from workflows.services.groq_llm import GroqLLMError, groq_complete
+
+        try:
+            return groq_complete(
+                [
+                    {"role": "system", "content": SYSTEM},
+                    {"role": "user", "content": user},
+                ],
+                max_tokens=128,
+            )
+        except GroqLLMError as exc:
+            raise AskHestiaError("model_unavailable", str(exc)) from exc
+
+    import torch
+
+    tokenizer, model = _generator(getattr(settings, "HF_ASK_HESTIA_DEVICE", "cpu"))
     prompt = tokenizer.apply_chat_template([
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": f"Handbook:\n{context}\n\nQuestion: {question}\nAnswer using the handbook:"},
@@ -132,7 +150,7 @@ def answer_question(question):
         "status": "no_context" if not sources else ("insufficient_context" if answer == UNKNOWN else "ok"),
         "answer": answer,
         "sources": sources,
-        "model_id": GENERATOR,
+        "model_id": getattr(settings, "GROQ_MODEL", GENERATOR) if _use_groq() else GENERATOR,
         "embedding_model_id": EMBEDDER,
         "latency_seconds": round(perf_counter() - started, 3),
     }
