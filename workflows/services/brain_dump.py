@@ -13,19 +13,144 @@ PRIORITIES = {choice.value for choice in Task.Priority}
 REQUIRED_FIELDS = {"title", "task_type", "priority", "description"}
 TITLE_MAX = 200
 
-# Exact shared instruction from Person 1's notebook on main.
+_TOKEN = re.compile(r"[a-z0-9]{3,}")
+_STOP = {
+    "the", "and", "are", "our", "for", "with", "that", "this", "from", "have",
+    "gotta", "need", "needs", "over", "coming", "tonight", "today", "we", "to",
+    "get", "buy", "grab", "pick", "a", "an", "of", "out", "my", "your",
+    "also", "then", "them", "they", "you", "can", "will", "would", "should",
+}
+_CANCELLED = re.compile(
+    r"\balready\s+(?:took|did|done|paid|bought|cleaned|finished|emptied)\b"
+    r"|\bdon'?t\b|\bdo\s+not\b|\bdoesn'?t\b|\bno\s+need\b|\bnever\s*mind\b"
+    r"|\bnot\s+(?:going|gonna|needed)\b"
+    r"|\bwe\s+(?:still\s+)?have\s+(?:enough|some)\b",
+    re.I,
+)
+_NOISE = re.compile(
+    r"^(?:ugh|anyway|ok|okay|so|oh)?\s*(?:brain\s*dump|before i forget)?[\s—–-]*$",
+    re.I,
+)
+_SHOP_LEAD = re.compile(
+    r"\b(?:out\s+of|ran\s+out\s+of|buy|grab|pick\s+up|gotta\s+get|need\s+to\s+get)\s+(.+)",
+    re.I,
+)
+_NOT_SHOP_ITEM = re.compile(
+    r"\b(?:is|are|was|were|due|should|needs?|has|have|clean|cleaned|messy)\b",
+    re.I,
+)
+_ROOM = re.compile(
+    r"\b(kitchen|bathroom|living\s+room|bedroom|laundry|garage|basement|hallway)\b",
+    re.I,
+)
+_ACTION_START = (
+    r"put|clear|buy|take|clean|pay|venmo|grab|get|plunge|set|wash|text|"
+    r"call|fix|repair|empty|tidy"
+)
+_CLAUSE_SPLIT = re.compile(
+    r"[.!?;]+|\balso\b|\bplus\b|\bbut\b|"
+    rf"\s+and\s+(?=(?:then\s+)?(?:{_ACTION_START})\b)|"
+    rf"\s+so\s+(?=(?:we\s+|i\s+|somebody\s+|someone\s+)?(?:should\s+|need\s+to\s+)?(?:{_ACTION_START})\b)|"
+    r"\s+and\s+(?=we\b|i\b|somebody\b|someone\b|the\b|my\b|our\b|rent\b)|"
+    r",\s*(?=we\b|i\b|somebody\b|someone\b|the\b|my\b|rent\b)",
+    re.I,
+)
+
+# Shared instruction for open natural-language household dumps (any framing).
 SYSTEM_INSTRUCTION = """You are Hestia's household task extraction assistant.
-Convert the user's message into separate household tasks.
+Read any natural-language household message—any wording, slang, or sentence shape—and extract every concrete responsibility.
+Split compound requests. One task per responsibility. Never merge two items into one task.
+A list of things people are out of or need to get is one SHOPPING task per item (oat milk, dish soap, and toilet paper → three Buy … tasks). Never put two products in one title.
+A messy, dirty, or unusable room is its own CHORE named after that room (the kitchen is messy → Clean the kitchen).
+If people are coming over or there is a party, include one prep CHORE that uses the user's word (party, guests, friends, or cousin).
+Guest extras such as putting out towels or clearing a room are separate CHORE tasks.
+Bills and rent are DEADLINE tasks, separate from Venmo or reimbursing a person (ERRAND).
+Being home for a delivery or a timed window is APPOINTMENT, not CHORE.
+Clogged drains, plungers, leaks, and repairs are MAINTENANCE.
+Put nouns from the message into titles (Buy food if they said food; Clean the kitchen if the kitchen is messy).
+Do not copy one person's name onto unrelated tasks. A name belongs only on the task that person was asked to do.
+Each description covers only that one task — do not attach another deadline or item in the same description.
+Skip anything already done, cancelled, or negated (don't buy milk / already took the trash out).
 Return JSON only in this exact shape:
 {"tasks":[{"title":"...","task_type":"CHORE|APPOINTMENT|DEADLINE|ERRAND|MAINTENANCE|SHOPPING|OTHER","priority":"LOW|MEDIUM|HIGH|URGENT","description":"..."}]}
-Do not invent concerns that the user did not mention. Use URGENT only for an immediate safety risk or a deadline within 24 hours. Keep titles and descriptions concise."""
+Cover only what the message states or clearly implies. Never invent pets, yard work, shopping, repairs, or other topics the user did not mention.
+Cleaning or tidying a room is CHORE, never SHOPPING. "Buy …" is only for things to purchase.
+Do not add unrelated stock, shopping-list, or inventory items.
+Use URGENT only for an immediate safety risk or a deadline within 24 hours. Keep titles and descriptions concise."""
 
 EXAMPLES = [
+    {
+        "input": (
+            "There's a party tonight and we're out of food, cups, and trash bags. "
+            "The kitchen is messy too."
+        ),
+        "output": {"tasks": [
+            {"title": "Prep for the party", "task_type": "CHORE", "priority": "HIGH", "description": "Get the home ready before the party tonight."},
+            {"title": "Buy food", "task_type": "SHOPPING", "priority": "HIGH", "description": "Buy food for the party."},
+            {"title": "Buy cups", "task_type": "SHOPPING", "priority": "HIGH", "description": "Buy cups for the party."},
+            {"title": "Buy trash bags", "task_type": "SHOPPING", "priority": "HIGH", "description": "Buy trash bags for the party."},
+            {"title": "Clean the kitchen", "task_type": "CHORE", "priority": "HIGH", "description": "Clean the messy kitchen."},
+        ]},
+    },
+    {
+        "input": (
+            "blake should take the kitchen trash out tonight, the sink needs a plunger, "
+            "somebody has to be home wednesday 1-3 for a sofa delivery, we're out of oat milk "
+            "and dish soap, rent is due friday, I need to venmo alex, and put out towels for my cousin."
+        ),
+        "output": {"tasks": [
+            {"title": "Take out the kitchen trash", "task_type": "CHORE", "priority": "HIGH", "description": "Empty the kitchen trash tonight."},
+            {"title": "Plunge the sink", "task_type": "MAINTENANCE", "priority": "MEDIUM", "description": "Unclog the sink; a plunger is needed."},
+            {"title": "Be home for sofa delivery", "task_type": "APPOINTMENT", "priority": "HIGH", "description": "Be home Wednesday 1-3 for the sofa delivery."},
+            {"title": "Buy oat milk", "task_type": "SHOPPING", "priority": "HIGH", "description": "Purchase oat milk."},
+            {"title": "Buy dish soap", "task_type": "SHOPPING", "priority": "HIGH", "description": "Purchase dish soap."},
+            {"title": "Pay rent", "task_type": "DEADLINE", "priority": "HIGH", "description": "Rent is due Friday."},
+            {"title": "Venmo Alex", "task_type": "ERRAND", "priority": "MEDIUM", "description": "Reimburse Alex."},
+            {"title": "Put out towels", "task_type": "CHORE", "priority": "MEDIUM", "description": "Put out towels for the cousin."},
+        ]},
+    },
     {
         "input": "The trash is full and we are out of milk.",
         "output": {"tasks": [
             {"title": "Take out the trash", "task_type": "CHORE", "priority": "MEDIUM", "description": "Empty the full household trash bin."},
             {"title": "Buy milk", "task_type": "SHOPPING", "priority": "MEDIUM", "description": "Purchase milk for the household."},
+        ]},
+    },
+    {
+        "input": (
+            "we're out of coffee filters and the dishwasher smells weird. "
+            "also can someone pay the water bill before Friday"
+        ),
+        "output": {"tasks": [
+            {"title": "Buy coffee filters", "task_type": "SHOPPING", "priority": "HIGH", "description": "Purchase coffee filters for the household."},
+            {"title": "Check dishwasher smell", "task_type": "MAINTENANCE", "priority": "MEDIUM", "description": "Inspect and clean the dishwasher that smells weird."},
+            {"title": "Pay the water bill", "task_type": "DEADLINE", "priority": "HIGH", "description": "Pay the water bill before Friday."},
+        ]},
+    },
+    {
+        "input": "friends are coming over and we gotta get board games, party cups and alcohol",
+        "output": {"tasks": [
+            {"title": "Prep for guests", "task_type": "CHORE", "priority": "HIGH", "description": "Get the home ready before friends arrive."},
+            {"title": "Buy board games", "task_type": "SHOPPING", "priority": "HIGH", "description": "Pick up board games for the gathering."},
+            {"title": "Buy party cups", "task_type": "SHOPPING", "priority": "HIGH", "description": "Pick up party cups for drinks."},
+            {"title": "Buy alcohol", "task_type": "SHOPPING", "priority": "HIGH", "description": "Pick up alcohol for the gathering."},
+        ]},
+    },
+    {
+        "input": "hosting a board game night, help me prep for it",
+        "output": {"tasks": [
+            {"title": "Prep the space for game night", "task_type": "CHORE", "priority": "HIGH", "description": "Tidy the play area and set seating before people arrive."},
+            {"title": "Set out board games", "task_type": "CHORE", "priority": "HIGH", "description": "Gather the board games and rules so guests can start playing."},
+            {"title": "Plan post-party cleanup", "task_type": "CHORE", "priority": "MEDIUM", "description": "Empty trash and reset the room after guests leave."},
+        ]},
+    },
+    {
+        "input": "the house is messy and we gotta get the kitchen, bathroom, and living room cleaned. We also gotta take the trash out",
+        "output": {"tasks": [
+            {"title": "Clean the kitchen", "task_type": "CHORE", "priority": "HIGH", "description": "Clean and reset the kitchen."},
+            {"title": "Clean the bathroom", "task_type": "CHORE", "priority": "HIGH", "description": "Clean and reset the bathroom."},
+            {"title": "Clean the living room", "task_type": "CHORE", "priority": "HIGH", "description": "Tidy and clean the living room."},
+            {"title": "Take out the trash", "task_type": "CHORE", "priority": "HIGH", "description": "Empty household trash and take the bags out."},
         ]},
     },
     {
@@ -51,13 +176,103 @@ FEW_SHOT_EXAMPLES = ""
 MANY_SHOT_EXAMPLES = ""
 
 
+def _tokens(text: str) -> list[str]:
+    return [token for token in _TOKEN.findall((text or "").lower()) if token not in _STOP]
+
+
+def clause_is_cancelled(clause: str) -> bool:
+    """True when the clause is already done, negated, or explicitly skipped."""
+    return bool(_CANCELLED.search(clause or ""))
+
+
+def _shopping_items(clause: str) -> list[str]:
+    """Split 'out of X, Y, and Z' into product names. Skip room-cleaning lists."""
+    if re.search(r"\bclean", clause or "", re.I):
+        return []
+    match = _SHOP_LEAD.search(clause or "")
+    if not match:
+        return []
+    rest = re.sub(
+        r"\s+(?:are|is)\s+(?:missing|needed|gone)\s*\.?$",
+        "",
+        match.group(1),
+        flags=re.I,
+    )
+    parts = [
+        re.sub(r"^(?:the|some|more|a|an)\s+", "", piece.strip(), flags=re.I)
+        for piece in re.split(r",|\band\b", rest)
+    ]
+    items = [
+        piece for piece in parts
+        if piece and len(_tokens(piece)) >= 1 and not _NOT_SHOP_ITEM.search(piece)
+    ]
+    return items if len(items) >= 2 else []
+
+
+def _room_clean_units(clause: str) -> list[str]:
+    if not re.search(r"\b(?:clean|cleaned|messy|tidy)\b", clause or "", re.I):
+        return []
+    rooms = [re.sub(r"\s+", " ", room.strip().lower()) for room in _ROOM.findall(clause or "")]
+    rooms = list(dict.fromkeys(rooms))
+    if len(rooms) < 2:
+        return []
+    return [f"Clean the {room}" for room in rooms]
+
+
+def concern_units(text: str) -> list[str]:
+    """
+    Deterministic semantic decomposition for coverage and prompting.
+
+    No extra model call. Drops cancelled/done clauses, splits shopping lists
+    and multi-room cleaning, and keeps implied chores as the original clause.
+    """
+    chunks = [
+        chunk.strip(" \t\n\r-—–,")
+        for chunk in _CLAUSE_SPLIT.split(text or "")
+    ]
+    units: list[str] = []
+    for chunk in chunks:
+        if len(_TOKEN.findall(chunk.lower())) < 2 or _NOISE.match(chunk):
+            continue
+        if clause_is_cancelled(chunk):
+            continue
+        shop = _shopping_items(chunk)
+        if shop:
+            units.extend(f"Buy {item}" for item in shop)
+            continue
+        rooms = _room_clean_units(chunk)
+        if rooms:
+            units.extend(rooms)
+            continue
+        units.append(chunk)
+    return units
+
+
+def split_shopping_title(title: str) -> list[str]:
+    """Turn a merged shopping title into product names (no model call)."""
+    raw = (title or "").strip()
+    if not raw:
+        return []
+    items = _shopping_items(raw)
+    if len(items) >= 2:
+        return items
+    if not re.search(r",|\band\b", raw, re.I):
+        return []
+    return _shopping_items(f"buy {raw}")
+
+
 class BrainDumpError(ValueError):
     """Raised when the model output cannot be turned into task drafts."""
 
 
-def build_user_prompt(text: str, shot_mode: str = "few") -> str:
-    """Match Person 1 notebook prompt builder."""
-    shot_counts = {"zero": 0, "one": 1, "few": 2, "many": 3}
+def build_user_prompt(
+    text: str,
+    shot_mode: str = "few",
+    *,
+    members: list[str] | None = None,
+) -> str:
+    """Match Person 1 notebook prompt builder, plus decomposed concerns."""
+    shot_counts = {"zero": 0, "one": 1, "few": 3, "many": 6}
     if shot_mode not in shot_counts:
         raise BrainDumpError(f"Unknown shot mode: {shot_mode}")
     cleaned = (text or "").strip()
@@ -69,7 +284,19 @@ def build_user_prompt(text: str, shot_mode: str = "few") -> str:
         for item in examples
     )
     prefix = f"{example_text}\n\n" if example_text else ""
-    return f"{prefix}Household message: {cleaned}\nJSON output:"
+    extra = ""
+    names = [name.strip() for name in (members or []) if name and name.strip()]
+    if names:
+        extra += (
+            f"\nHousehold members: {', '.join(names)}. "
+            "Only put a name on the task that person was asked to do."
+        )
+    units = concern_units(cleaned)
+    if units:
+        extra += "\nCover each of these as its own task:\n" + "\n".join(
+            f"- {unit}" for unit in units
+        )
+    return f"{prefix}Household message: {cleaned}{extra}\nJSON output:"
 
 
 def build_prompt(brain_dump: str, *, examples: str = "", shot_mode: str = "few") -> str:
