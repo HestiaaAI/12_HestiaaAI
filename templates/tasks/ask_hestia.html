@@ -13,10 +13,10 @@
             {{ form.question }}
             {{ form.question.errors }}
         </div>
-        <p class="field-help">Up to 500 characters. Answers come from the example household handbook.</p>
+        <p class="field-help">Up to 500 characters.</p>
         <button type="submit">Ask Hestia</button>
     </form>
-    <p class="field-help">Answers use the bundled example handbook, not your household’s live tasks or groceries. The first answer may take longer while the local models load.</p>
+    <p class="field-help">Ask about your household’s chores, groceries, bills, or plans. General questions use the example household handbook.</p>
 </section>
 
 {% if error %}<p class="form-errors" role="alert">{{ error }}</p>{% endif %}
