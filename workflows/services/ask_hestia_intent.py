@@ -355,7 +355,8 @@ def embeddings_enabled() -> bool:
 
     if "test" in sys.argv and not getattr(settings, "HESTIA_ASK_INTENT_EMBEDDINGS_IN_TESTS", False):
         return False
-    return bool(getattr(settings, "HESTIA_ASK_INTENT_EMBEDDINGS", True))
+    use_local_models = getattr(settings, "HESTIA_ASK_GENERATOR", "local") != "groq"
+    return bool(getattr(settings, "HESTIA_ASK_INTENT_EMBEDDINGS", use_local_models))
 
 
 @lru_cache(maxsize=1)

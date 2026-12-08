@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, override_settings
 
-from workflows.services.ask_hestia import _generate
+from workflows.services.ask_hestia import UNKNOWN, answer_question
 from workflows.services.groq_llm import GroqLLMError, groq_complete
 from workflows.services.hf_local import extract_tasks
 
@@ -25,6 +25,19 @@ class GroqCompleteTests(SimpleTestCase):
         args, kwargs = post.call_args
         self.assertEqual(args, ("https://api.groq.com/openai/v1/chat/completions",))
         self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-key")
+        self.assertEqual(kwargs["json"]["reasoning_effort"], "low")
+        self.assertFalse(kwargs["json"]["include_reasoning"])
+        self.assertGreater(kwargs["json"]["max_completion_tokens"], 640)
+
+    @patch("workflows.services.groq_llm.requests.post")
+    def test_rejection_logs_only_http_status(self, post):
+        post.return_value = Mock(status_code=401, text="private response")
+        with self.assertLogs("workflows.services.groq_llm", level="WARNING") as logged:
+            with self.assertRaises(GroqLLMError):
+                groq_complete([{"role": "user", "content": "private prompt"}])
+        self.assertEqual(logged.output, [
+            "WARNING:workflows.services.groq_llm:Groq completion returned HTTP 401"
+        ])
 
     @override_settings(GROQ_API_KEY="")
     @patch("workflows.services.groq_llm.requests.post")
@@ -61,16 +74,21 @@ class GroqBrainDumpTests(SimpleTestCase):
 
 @override_settings(HESTIA_ASK_GENERATOR="groq", GROQ_API_KEY="test-key")
 class GroqAskHestiaTests(SimpleTestCase):
+    @patch("workflows.services.ask_hestia._index", side_effect=AssertionError("local model loaded"))
     @patch("workflows.services.groq_llm.requests.post")
-    def test_handbook_generate_uses_groq(self, post):
+    def test_handbook_retrieves_real_passages_and_generates_without_local_models(self, post, index):
         post.return_value = _ok_response("The drill is in the blue bin.")
-        sources = [
-            {
-                "id": "fixed-inventory-01",
-                "document": "inventory",
-                "section": "tools",
-                "text": "The drill lives in the blue tool bin.",
-            }
-        ]
-        self.assertEqual(_generate("Where is the drill?", sources), "The drill is in the blue bin.")
-        post.assert_called()
+        result = answer_question("Where is the shared cordless drill?")
+        self.assertEqual(result["status"], "ok")
+        self.assertIsNone(result["embedding_model_id"])
+        self.assertEqual(result["answer"], "The drill is in the blue bin.")
+        self.assertIn("blue tool bin in the hallway cupboard", result["sources"][0]["text"])
+        self.assertIn("blue tool bin", post.call_args.kwargs["json"]["messages"][1]["content"])
+        index.assert_not_called()
+
+    @patch("workflows.services.groq_llm.requests.post")
+    def test_no_matching_handbook_passage_skips_groq(self, post):
+        result = answer_question("Who synthesized krypton?")
+        self.assertEqual(result["status"], "no_context")
+        self.assertEqual(result["answer"], UNKNOWN)
+        post.assert_not_called()
