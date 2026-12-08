@@ -16,10 +16,10 @@ HESTIA_TASK_BREAKDOWN_CALLABLE = env("HESTIA_TASK_BREAKDOWN_CALLABLE", default="
 HF_TOKEN = env("HF_TOKEN", default="")
 HF_BRAIN_DUMP_MODEL = env(
     "HF_BRAIN_DUMP_MODEL",
-    default="TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    default="Qwen/Qwen2.5-1.5B-Instruct",
 )
 HF_BRAIN_DUMP_DEVICE = env("HF_BRAIN_DUMP_DEVICE", default="cpu")
-HF_BRAIN_DUMP_MAX_NEW_TOKENS = env.int("HF_BRAIN_DUMP_MAX_NEW_TOKENS", default=220)
+HF_BRAIN_DUMP_MAX_NEW_TOKENS = env.int("HF_BRAIN_DUMP_MAX_NEW_TOKENS", default=640)
 HF_BRAIN_DUMP_SHOT_MODE = env("HF_BRAIN_DUMP_SHOT_MODE", default="few")
 
 INSTALLED_APPS = [

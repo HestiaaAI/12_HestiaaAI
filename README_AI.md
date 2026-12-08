@@ -158,9 +158,9 @@ message and a link to the Task board. No occurrences/assignments are created.
 
 ```dotenv
 HESTIA_BRAIN_DUMP_BACKEND=local
-HF_BRAIN_DUMP_MODEL=TinyLlama/TinyLlama-1.1B-Chat-v1.0
+HF_BRAIN_DUMP_MODEL=Qwen/Qwen2.5-1.5B-Instruct
 HF_BRAIN_DUMP_DEVICE=cpu
-HF_BRAIN_DUMP_MAX_NEW_TOKENS=220
+HF_BRAIN_DUMP_MAX_NEW_TOKENS=640
 HF_BRAIN_DUMP_SHOT_MODE=few
 HF_TOKEN=
 HF_HOME=model_cache/huggingface

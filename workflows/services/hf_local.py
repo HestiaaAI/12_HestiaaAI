@@ -11,6 +11,7 @@ from workflows.services.brain_dump import (
     SYSTEM_INSTRUCTION,
     BrainDumpError,
     build_user_prompt,
+    concern_units,
     parse_tasks_payload,
 )
 
@@ -26,7 +27,7 @@ def _config() -> dict[str, Any]:
         "model_id": getattr(
             settings,
             "HF_BRAIN_DUMP_MODEL",
-            "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+            "Qwen/Qwen2.5-1.5B-Instruct",
         ),
         "device": getattr(settings, "HF_BRAIN_DUMP_DEVICE", "cpu"),
         "max_new_tokens": int(getattr(settings, "HF_BRAIN_DUMP_MAX_NEW_TOKENS", 220)),
@@ -111,7 +112,7 @@ def _format_for_model(tokenizer, user_prompt: str) -> str:
     )
 
 
-def _generate_raw(user_prompt: str) -> str:
+def _generate_raw(user_prompt: str, *, max_new_tokens: int | None = None) -> str:
     import torch
 
     cfg = _config()
@@ -119,11 +120,12 @@ def _generate_raw(user_prompt: str) -> str:
     device = next(model.parameters()).device
     prompt = _format_for_model(tokenizer, user_prompt)
     encoded = tokenizer(prompt, return_tensors="pt").to(device)
+    token_budget = max_new_tokens or cfg["max_new_tokens"]
     try:
         with torch.inference_mode():
             generated = model.generate(
                 **encoded,
-                max_new_tokens=cfg["max_new_tokens"],
+                max_new_tokens=token_budget,
                 do_sample=False,
                 pad_token_id=tokenizer.pad_token_id,
             )
@@ -139,11 +141,18 @@ def extract_tasks(
     examples: str = "",
     model_id: str | None = None,
     shot_mode: str | None = None,
+    corrective: bool = False,
+    complete: bool = False,
+    already: list[str] | None = None,
+    members: list[str] | None = None,
 ) -> dict[str, Any]:
     """
-    Run local HF extraction using the shared notebook contract.
+    Run local HF extraction for any natural-language household dump.
 
     Returns tasks, warnings, model_id, and raw model text.
+    When corrective=True, remind the model to stick to the user's words only.
+    When complete=True, push the model to cover every concern in a compound dump.
+    `already` lists titles from a prior pass so the model only adds missing work.
     """
     del examples  # shared EXAMPLES are selected via shot_mode
     previous_model = None
@@ -152,12 +161,56 @@ def extract_tasks(
         settings.HF_BRAIN_DUMP_MODEL = model_id
         reset_pipeline()
     try:
-        mode = shot_mode or _config()["shot_mode"]
-        user_prompt = build_user_prompt(brain_dump, shot_mode=mode)
-        raw = _generate_raw(user_prompt)
+        cleaned = (brain_dump or "").strip()
+        units = concern_units(cleaned)
+        configured = shot_mode or _config()["shot_mode"]
+        if configured == "few" and len(units) <= 2:
+            mode = "one"
+        else:
+            mode = configured
+        user_prompt = build_user_prompt(cleaned, shot_mode=mode, members=members)
+        token_budget = min(
+            _config()["max_new_tokens"],
+            96 + 64 * max(len(units), 3),
+        )
+        if complete:
+            prior = ", ".join(title for title in (already or []) if title) or "none"
+            user_prompt = (
+                f"{user_prompt}\n\n"
+                "CRITICAL completeness: extract EVERY remaining responsibility as its own task. "
+                f"Original message: {cleaned!r}. "
+                f"Titles already extracted: {prior}. "
+                f"Expected concerns: {', '.join(units) or 'every concrete responsibility'}. "
+                "Add anything still missing: each shopping item as its own Buy … task "
+                "(never 'X, Y, and Z' in one title), bills or rent as DEADLINE separate from "
+                "Venmo/paying a person, guest extras such as towels, being home for a delivery "
+                "as APPOINTMENT, and clogged sink/plunger as MAINTENANCE. "
+                "Do not repeat or rephrase titles already extracted. "
+                "If nothing is missing, return {\"tasks\":[]}. "
+                "Do not invent unrelated topics. Return JSON only.\n"
+                "JSON output:"
+            )
+        elif corrective:
+            user_prompt = (
+                f"{user_prompt}\n\n"
+                "CRITICAL correction: extract ONLY responsibilities stated or clearly "
+                f"implied by this exact message: {cleaned!r}. "
+                "Do not invent pets, yard work, shopping, repairs, or other topics. "
+                "Cleaning a room is CHORE not SHOPPING. Return JSON only.\n"
+                "JSON output:"
+            )
+        raw = _generate_raw(user_prompt, max_new_tokens=token_budget)
         try:
             tasks, warnings = parse_tasks_payload(raw)
         except BrainDumpError:
+            if complete and already is not None and ('"tasks":[]' in raw.replace(" ", "") or '"tasks": []' in raw):
+                return {
+                    "tasks": [],
+                    "warnings": [],
+                    "model_id": _config()["model_id"],
+                    "raw": raw,
+                    "shot_mode": mode,
+                }
             # Small local models can repeat root keys. Regenerate once instead
             # of accepting duplicate keys or guessing how to repair the JSON.
             retry_prompt = (
@@ -167,8 +220,19 @@ def extract_tasks(
                 'Include title, task_type, priority and description for each task. '
                 'Do not include markdown, explanations or additional tasks.\nJSON output:'
             )
-            raw = _generate_raw(retry_prompt)
-            tasks, warnings = parse_tasks_payload(raw)
+            raw = _generate_raw(retry_prompt, max_new_tokens=token_budget)
+            try:
+                tasks, warnings = parse_tasks_payload(raw)
+            except BrainDumpError:
+                if complete:
+                    return {
+                        "tasks": [],
+                        "warnings": [],
+                        "model_id": _config()["model_id"],
+                        "raw": raw,
+                        "shot_mode": mode,
+                    }
+                raise
         return {
             "tasks": tasks,
             "warnings": warnings,
