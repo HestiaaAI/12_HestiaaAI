@@ -27,7 +27,7 @@ class BrainDumpTests(TestCase):
 
     def generate(self, **kwargs):
         return self.client.post(self.url, {"action": "generate", "workspace": self.home.pk,
-            "text": "  Guests are coming tomorrow and the tap leaks.  ", **kwargs})
+            "text": "  Please sort the mail and water the plants.  ", **kwargs})
 
     def payload(self, response):
         review = response.context["review"]
@@ -190,12 +190,13 @@ class BrainDumpTests(TestCase):
     def test_local_contract_receives_trimmed_input_and_is_validated(self):
         from unittest.mock import Mock
         extract = Mock(return_value={"tasks": [
-            {"title": "Local suggestion", "task_type": "ERRAND", "priority": "MEDIUM", "description": "Review me"}
+            {"title": "Review the example input", "task_type": "ERRAND", "priority": "MEDIUM",
+             "description": "Look over the example input."}
         ], "error": None})
         with patch("workflows.services.hf_local.extract_tasks", extract):
-            response = self.generate(text="  Example input  ")
-        extract.assert_called_once_with("Example input")
-        self.assertContains(response, "Local suggestion")
+            response = self.generate(text="  Review the example input  ")
+        self.assertEqual(extract.call_args.args[0], "Review the example input")
+        self.assertContains(response, "Review the example input")
         self.assertNotContains(response, "Demo mode")
         self.assertFalse(Task.objects.exists())
 

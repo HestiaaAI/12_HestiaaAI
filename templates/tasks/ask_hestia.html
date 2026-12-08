@@ -27,9 +27,26 @@
 {% if result %}
 <section class="task-card" aria-labelledby="ask-answer-heading">
     <h2 id="ask-answer-heading">Answer</h2>
-    <p>{{ result.answer }}</p>
+    <p style="white-space: pre-line;">{{ result.answer }}</p>
+    {% if result.links %}
+    <p class="field-help">
+        {% for link in result.links %}
+        <a href="{{ link.url }}">{{ link.label }}</a>{% if not forloop.last %} · {% endif %}
+        {% endfor %}
+    </p>
+    {% endif %}
     {% if result.status == "no_context" or result.status == "insufficient_context" %}
     <p class="field-help">The household handbook could not find enough support for this question.</p>
+    {% elif result.status == "empty_data" %}
+    <p class="field-help">No matching household records were found for this question.</p>
+    {% elif result.status == "no_household" %}
+    <p class="field-help">Choose an active household to use live answers.</p>
+    {% elif result.status == "access_denied" %}
+    <p class="field-help">Your access to this household is no longer active.</p>
+    {% elif result.status == "ambiguous" %}
+    <p class="field-help">Try a more specific question so Ask Hestia can pick one topic.</p>
+    {% elif result.status == "model_unavailable" %}
+    <p class="field-help">The handbook model is temporarily unavailable.</p>
     {% endif %}
     <p class="field-help">Answered in {{ result.latency_seconds }} seconds.</p>
 </section>

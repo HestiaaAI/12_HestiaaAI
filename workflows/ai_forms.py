@@ -5,6 +5,7 @@ from django.forms import BaseFormSet, formset_factory
 from households.models import Workspace
 from .models import Task
 from .task_forms import TaskCreateForm
+from .task_workflow import workspace_assignees
 
 MAX_TASKS = 20
 MAX_DESCRIPTION = Task._meta.get_field("description").max_length or 5000
@@ -33,22 +34,43 @@ class ReviewTaskForm(TaskCreateForm):
         fields = ["title", "task_type", "priority", "description"]
 
     def __init__(self, *args, **kwargs):
+        membership = kwargs.pop("membership", None)
         # TaskCreateForm assumes a workspace field. Reuse its model fields and
         # clean_title while keeping every relationship outside browser control.
-        kwargs.pop("membership", None)
         forms.ModelForm.__init__(self, *args, **kwargs)
-        # Board-only schedule fields should not appear in AI review.
-        self.fields.pop("due_at", None)
-        self.fields.pop("assignee", None)
+        self.membership = membership
+        # Keep due/assignee for review; board-only location/recurrence stay out.
+        self.fields.pop("workspace", None)
+        self.fields.pop("default_location", None)
+        self.fields.pop("recurrence_rule", None)
+        workspace = membership.workspace if membership and membership.is_active else None
+        if workspace is not None:
+            self.fields["assignee"].queryset = workspace_assignees(workspace)
+        else:
+            from households.models import Membership
+            self.fields["assignee"].queryset = Membership.objects.none()
+
+    def clean_assignee(self):
+        assignee = self.cleaned_data.get("assignee")
+        if assignee is None:
+            return None
+        workspace = self.membership.workspace if self.membership else None
+        if workspace is None or assignee.workspace_id != workspace.pk:
+            raise forms.ValidationError("Assignee must belong to the selected household.")
+        if not assignee.is_active or not assignee.can_receive_assignments:
+            raise forms.ValidationError("That roommate cannot receive assignments.")
+        return assignee
 
 
 class ReviewFormSet(BaseFormSet):
     def _construct_form(self, index, **kwargs):
         kwargs["empty_permitted"] = False
+        kwargs["membership"] = self.membership
         return super()._construct_form(index, **kwargs)
 
-    def __init__(self, *args, workspace, **kwargs):
+    def __init__(self, *args, workspace, membership=None, **kwargs):
         self.workspace = workspace
+        self.membership = membership
         super().__init__(*args, **kwargs)
 
     def clean(self):
