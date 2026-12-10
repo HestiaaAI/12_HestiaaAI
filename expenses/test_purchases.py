@@ -116,6 +116,16 @@ class PurchaseTests(TestCase):
         self.assertEqual(GroceryBatch.objects.count(),1)
         item.refresh_from_db();self.assertEqual(item.state,'purchased')
 
+    def test_household_groceries_are_preselected_for_shared_stock(self):
+        item = self.item('Milk', 'household')
+        draft = prepare_receipts(self.a, [self.receipt('MILK 6.00\nTOTAL 6.00')])
+
+        response = self.client.get(
+            reverse('groceries:receipt-split-review', args=[self.home.pk, draft.pk])
+        )
+
+        self.assertContains(response, 'name="stock-0-include" checked')
+
     def test_matched_lines_remain_reviewable_and_errors_expand_the_item(self):
         item = self.item()
         draft = prepare_receipts(self.a, [self.receipt()])

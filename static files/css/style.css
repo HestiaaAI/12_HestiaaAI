@@ -84,6 +84,8 @@ button:hover, .button-link:hover { background: var(--hestia-primary-dark); }
 .form-field label { display: block; margin-bottom: 6px; font-weight: 600; }
 .form-field input { min-width: 0; }
 .auth-submit { width: 100%; min-height: 44px; }
+.auth-password-help { margin: -10px 0 18px; text-align: right; font-size: 14px; }
+.auth-password-help a { color: var(--hestia-primary-dark); font-weight: 700; }
 .google-login-form { margin-top: 16px; }
 .form-errors { background: #fff0ee; color: #852b20; padding: 12px 16px; border-left: 4px solid #a53528; border-radius: 6px; margin-bottom: 20px; }
 .form-errors p { margin: 0; }
@@ -93,6 +95,8 @@ input[aria-invalid="true"] { border-color: #a53528; }
 /* Keep account controls together when the header wraps on narrow screens. */
 .header-inner { flex-wrap: wrap; }
 .header-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.header-reminders { position: relative; }
+.header-reminder-dot { position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: #f2a65a; border: 2px solid #31564f; box-shadow: 0 0 0 2px #f2a65a33; }
 .logout-name { font-weight: 600; color: #eeeafa; overflow-wrap: anywhere; }
 .logout-form { margin: 0; }
 .logout-form button, .header-signin { border: 1px solid #eeeafa; min-height: 44px; }

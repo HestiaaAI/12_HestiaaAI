@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import OperationalError
+from django.db.models import Q
 from django.http import Http404,JsonResponse
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
@@ -48,7 +49,9 @@ def purchase_list(request,workspace_id,list_id=None):
     active_member_ids = set(readers.values_list('pk', flat=True))
     rows=[]
     items = visible_items(actor=actor)
-    items = items.filter(list=shopping_list) if shopping_list else items.filter(list__is_default=True)
+    items = items.filter(list=shopping_list) if shopping_list else items.filter(
+        Q(list__is_default=True) | Q(list__circle__visibility='SELECTED')
+    )
     for item in items.prefetch_related('claims__member__user__hestia_avatar','requested_by__user__hestia_avatar')[:200]:
         claims=list(item.claims.all());participants=[claim.member for claim in claims]
         rows.append({'item':item,'claims':claims,'total_units':item.quantity + sum(claim.quantity for claim in claims if claim.kind == 'own'),'group_label':' + '.join(p.display_name for p in participants),
@@ -139,18 +142,27 @@ def receipt_review(request,workspace_id,draft_id):
     forms=ReceiptLineFormSet(request.POST if request.method=='POST' else None,initial=initial,prefix='lines',form_kwargs={'draft':draft})
     stock_rows = []
     selected_stock = {}
+    eligible_stock_items = set(visible_items(actor=actor).filter(
+        pk__in=[row.get("item_id") for row in rows if row.get("item_id")],
+        scope="household", list__circle__visibility="HOUSEHOLD",
+    ).values_list("pk", flat=True))
     for receipt in draft.payload["receipts"]:
         purchased_on = date.fromisoformat(receipt["date"])
         for row in receipt["rows"]:
             line_id = row["line_id"]
             prefix = f"stock-{line_id}"
-            selected = request.POST.get(f"{prefix}-include") == "on"
+            selected = (
+                request.POST.get(f"{prefix}-include") == "on"
+                if request.method == "POST"
+                else row.get("item_id") in eligible_stock_items
+            )
             initial_stock = {
                 "name": row["name"][:100], "quantity": row["quantity"], "unit": "item",
                 **stock_suggestion(row["name"], purchased_on),
             }
             stock_form = ReceiptBatchForm(
-                request.POST if selected else None, initial=initial_stock, prefix=prefix,
+                request.POST if request.method == "POST" and selected else None,
+                initial=initial_stock, prefix=prefix,
                 use_required_attribute=False,
             )
             stock_form.fields["name"].disabled = True

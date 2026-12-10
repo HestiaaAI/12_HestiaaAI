@@ -24,6 +24,16 @@ body { background: var(--hestia-background); color: var(--hestia-text); font-fam
 .demo-more div { position: absolute; z-index: 3; right: 0; min-width: 10rem; display: grid; background: var(--demo-paper); border: 1px solid var(--hestia-border); padding: .5rem; border-radius: 1rem; box-shadow: 0 .25rem 1rem #253f371a; }
 .demo-page { max-width: 61rem; margin: 0 auto; display: grid; gap: 1.15rem; padding: 1.2rem 0 2.6rem; }
 .demo-narrow { max-width: 37rem; }
+.invite-share { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 1.5rem; align-items: center; max-width: 48rem; margin-inline: auto; }
+.invite-share-copy { min-width: 0; }
+.invite-share textarea { box-sizing: border-box; width: 100%; resize: none; border: 1px solid var(--hestia-border); border-radius: 0.85rem; padding: 0.85rem; background: #fffdf5; color: var(--hestia-primary-dark); overflow-wrap: anywhere; }
+.invite-copy-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.invite-copy-row [data-copy-status] { color: var(--hestia-muted); font-size: 0.82rem; }
+.invite-qr { margin: 0; padding: 1rem; border-radius: 1.25rem; background: #f2ead7; text-align: center; }
+.invite-qr img { display: block; width: 100%; max-width: 160px; margin: auto; aspect-ratio: 1; }
+.invite-qr figcaption { display: grid; gap: 0.2rem; margin-top: 0.65rem; }
+.invite-qr figcaption span { color: var(--hestia-muted); font-size: 0.75rem; }
+@media (max-width: 38rem) { .invite-share { grid-template-columns: 1fr; } .invite-qr { max-width: 190px; margin-inline: auto; } }
 .demo-heading, .demo-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; }
 .demo-page h1 { font-size: clamp(2.25rem, 6vw, 3.65rem); line-height: 1.06; letter-spacing: -.055em; margin: .15rem 0 .55rem; }
 .demo-page h2 { font-size: 1.35rem; margin: 0 0 .4rem; letter-spacing: -.025em; }

@@ -22,6 +22,7 @@
         {% endif %}
         {% include "includes/form_field.html" with field=form.login %}
         {% include "includes/form_field.html" with field=form.password %}
+        <p class="auth-password-help"><a href="{% url 'account_reset_password' %}">Forgot password?</a></p>
         <button class="auth-submit" type="submit">Sign in</button>
     </form>
     {% include "includes/google_login_button.html" %}

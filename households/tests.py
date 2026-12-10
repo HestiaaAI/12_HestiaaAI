@@ -28,6 +28,15 @@ class LoginTests(TestCase):
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(response, 'autocomplete="current-password"')
         self.assertNotContains(response, "Household tasks")
+        self.assertContains(response, reverse("account_reset_password"))
+        self.assertContains(response, "Forgot password?")
+
+    def test_password_reset_pages_are_available(self):
+        response = self.client.get(reverse("account_reset_password"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "account/password_reset.html")
+        self.assertContains(response, "Reset your password")
+        self.assertContains(response, 'type="email"')
 
     def test_success_without_next_opens_home(self):
         response = self.client.post("/accounts/login/", {

@@ -33,7 +33,7 @@
                 <a class="nav-household-switch" href="{% url 'households:list' %}">Switch household</a>
             </span>
                 <a class="profile-avatar-link" href="{% url 'accounts:avatar' %}" aria-label="Edit your avatar"><span class="profile-avatar">{% face_avatar user %}</span><span class="logout-name">{{ user.get_full_name|default:user.get_username }}</span></a>
-                <a class="header-reminders" href="{% url 'expenses:reminders' %}" aria-label="Action inbox">🔔</a>
+                <a class="header-reminders" href="{% url 'expenses:reminders' %}" aria-label="Action inbox{% if unread_household_notifications %}, new household notification{% endif %}">🔔{% if unread_household_notifications %}<span class="header-reminder-dot" aria-hidden="true"></span>{% endif %}</a>
                 <form class="logout-form" method="post" action="{% url 'accounts:logout' %}">
                     {% csrf_token %}
                     <button type="submit">Sign out</button>

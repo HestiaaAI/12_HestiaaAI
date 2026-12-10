@@ -25,6 +25,14 @@
       {% else %}<a href="{% url 'households:invites' %}#invite-{{ invite.pk }}">Manage invitation</a>{% endif %}</div>
     </article>
   {% endfor %}
+  {% for invite in joined %}
+    <article class="reminder-item roommate-joined">
+      <div><h3>🎉 Roommate joined your household</h3>
+      <p><strong>{{ invite.accepted_by.get_full_name|default:invite.accepted_by.get_username }}</strong> joined {{ workspace.name }}.</p>
+      <small>{{ invite.accepted_at|date:"M j, g:i a" }}</small><br>
+      <a href="{% url 'households:detail' %}">View household</a></div>
+    </article>
+  {% endfor %}
   {% for draft in drafts %}
     <article class="reminder-item">
       <div><h3>Receipt review from {{ draft.created_at|date:"M j, g:i a" }}</h3>
@@ -46,5 +54,5 @@
       {% endif %}</div>
     </article>
   {% endfor %}
-  {% if not incoming and not invitations and not drafts and not payments %}<p>No actions to review.</p>{% endif %}
+  {% if not incoming and not invitations and not joined and not drafts and not payments %}<p>No actions to review.</p>{% endif %}
 </section>

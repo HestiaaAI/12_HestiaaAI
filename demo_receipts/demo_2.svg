@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1400" viewBox="0 0 900 1400">
+  <rect width="900" height="1400" fill="#ece9df"/>
+  <rect x="80" y="45" width="740" height="1310" rx="8" fill="#fffef8" stroke="#d4d0c5" stroke-width="3"/>
+  <g fill="#171717" font-family="Courier New, monospace">
+    <text x="450" y="125" text-anchor="middle" font-size="48" font-weight="700">DEMO 2</text>
+    <text x="450" y="175" text-anchor="middle" font-size="25">HESTIA MARKET</text>
+    <text x="450" y="214" text-anchor="middle" font-size="22">PERSONAL + SMALL GROUP ITEMS</text>
+    <text x="450" y="255" text-anchor="middle" font-size="21">DEC 10 2026  2:18 PM</text>
+    <text x="130" y="315" font-size="24">----------------------------------------</text>
+    <text x="135" y="375" font-size="27">2 X GREEK YOGURT   5.98</text>
+    <text x="135" y="430" font-size="27">2 X SPARKLING WATER   9.98</text>
+    <text x="135" y="485" font-size="27">ROLLED OATS   4.99</text>
+    <text x="135" y="540" font-size="27">AVOCADO OIL   11.99</text>
+    <text x="135" y="595" font-size="27">2 X COLD BREW COFFEE   13.98</text>
+    <text x="135" y="650" font-size="27">CHAI TEA BAGS   5.49</text>
+    <text x="130" y="720" font-size="24">----------------------------------------</text>
+    <text x="135" y="785" font-size="29">SUBTOTAL   52.41</text>
+    <text x="135" y="840" font-size="29">TAX   3.67</text>
+    <text x="135" y="915" font-size="32">TOTAL:   $ 56.08</text>
+    <text x="450" y="1045" text-anchor="middle" font-size="23">PAID - VISA TEST CARD</text>
+    <text x="450" y="1110" text-anchor="middle" font-size="23">THANK YOU</text>
+    <text x="450" y="1245" text-anchor="middle" font-size="25" font-weight="700">NOT A REAL PURCHASE</text>
+  </g>
+</svg>

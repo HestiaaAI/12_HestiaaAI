@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <rect width="900" height="1200" fill="#ece9df"/>
+  <rect x="90" y="45" width="720" height="1110" rx="8" fill="#fffef8" stroke="#d4d0c5" stroke-width="3"/>
+  <g fill="#111" font-family="Courier New, monospace">
+    <text x="450" y="125" text-anchor="middle" font-size="44" font-weight="700">INVESTOR DEMO</text>
+    <text x="450" y="180" text-anchor="middle" font-size="25">HESTIA MARKET</text>
+    <text x="450" y="225" text-anchor="middle" font-size="21">DEC 10 2026</text>
+    <text x="145" y="285" font-size="24">------------------------------------</text>
+    <text x="145" y="355" font-size="29">BABY SPINACH   4.49</text>
+    <text x="145" y="425" font-size="29">WHOLE MILK   4.29</text>
+    <text x="145" y="495" font-size="29">SANDWICH BREAD   3.49</text>
+    <text x="145" y="565" font-size="29">LAUNDRY DETERGENT   14.99</text>
+    <text x="145" y="635" font-size="24">------------------------------------</text>
+    <text x="145" y="715" font-size="31">SUBTOTAL   27.26</text>
+    <text x="145" y="780" font-size="31">TAX   0.00</text>
+    <text x="145" y="860" font-size="35">TOTAL   27.26</text>
+    <text x="450" y="975" text-anchor="middle" font-size="23">PAID - TEST CARD</text>
+    <text x="450" y="1065" text-anchor="middle" font-size="24" font-weight="700">NOT A REAL PURCHASE</text>
+  </g>
+</svg>

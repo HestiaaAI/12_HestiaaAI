@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from .context import require_household
 from .models import HouseEvent
 from .services import locked_household, HouseholdError
+from expenses.bill_calendar import month_calendar as recurring_bill_calendar
 
 
 class EventForm(forms.ModelForm):
@@ -91,6 +92,17 @@ def calendar_page(request, actor, event_id, zone):
         ends_at__gt=datetime.combine(first, time.min, tzinfo=zone)).select_related('created_by'))
     for item in events:
         item.can_edit = item.created_by_id == actor.pk or actor.role == 'OWNER'
+    calendar_bills = list(actor.workspace.recurring_bills.filter(active=True)
+        .select_related('paid_by').prefetch_related('participants'))
+    projected = recurring_bill_calendar(calendar_bills, first.year, first.month, today)
+    bills_by_date = {
+        cell['date']: cell['events']
+        for week in projected['weeks'] for cell in week if cell['events']
+    }
+    bill_occurrences = sorted(
+        (occurrence for occurrences in bills_by_date.values() for occurrence in occurrences),
+        key=lambda occurrence: (occurrence['due'], occurrence['bill'].title.lower(), occurrence['bill'].pk),
+    )
     weeks = []
     for week in month_calendar.Calendar(firstweekday=0).monthdatescalendar(first.year, first.month):
         cells = []
@@ -98,9 +110,11 @@ def calendar_page(request, actor, event_id, zone):
             start = datetime.combine(day, time.min, tzinfo=zone)
             finish = datetime.combine(day + timedelta(days=1), time.min, tzinfo=zone)
             cells.append({'date':day, 'current':day.month == first.month, 'today':day == today,
-                          'events':[e for e in events if e.starts_at < finish and e.ends_at > start] if day.month == first.month else []})
+                          'events':[e for e in events if e.starts_at < finish and e.ends_at > start] if day.month == first.month else [],
+                          'bills':bills_by_date.get(day, []) if day.month == first.month else []})
         weeks.append(cells)
     return render(request, 'households/calendar.html', {'workspace':actor.workspace, 'form':form,
         'editing':event, 'month':first, 'previous_month':previous.strftime('%Y-%m'),
         'next_month':next_month.strftime('%Y-%m'), 'weeks':weeks, 'events':events,
+        'calendar_bills':calendar_bills, 'bill_occurrences':bill_occurrences,
         'weekdays':['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], 'calendar_timezone':zone})

@@ -6,6 +6,7 @@ from django.core.cache import cache
 from .test_invitations import InvitationFixture
 from .models import Membership,HouseholdInvitation
 from .services import create_household
+from .services import accept_invitation
 
 class OwnerInvitationTests(InvitationFixture,TestCase):
     def setUp(self):
@@ -32,6 +33,10 @@ class OwnerInvitationTests(InvitationFixture,TestCase):
         url=response.context['invite_url']
         self.assertTrue(url.startswith('https://hestia.example.test/households/invites/'))
         self.assertContains(response,'readonly')
+        self.assertContains(response,'data-copy-invitation')
+        self.assertContains(response,'Copy invitation link')
+        self.assertContains(response,'Scan to join')
+        self.assertContains(response,'data:image/svg+xml;base64,')
         self.assertEqual(HouseholdInvitation.objects.count(),1)
         self.assertNotContains(self.client.get(reverse('households:invites')),url)
         response=self.client.post(reverse('households:invites'),data)
@@ -42,6 +47,16 @@ class OwnerInvitationTests(InvitationFixture,TestCase):
         cache.clear()
         self.assertEqual(self.client.post(reverse('households:invites'),data).status_code,409)
         self.assertEqual(HouseholdInvitation.objects.count(),1)
+
+    def test_owner_is_notified_after_roommate_joins(self):
+        invitation, token = self.issue()
+        accept_invitation(user=self.roommate, raw_token=token)
+        response = self.client.get(reverse('expenses:reminders'))
+        self.assertContains(response, 'Roommate joined your household')
+        self.assertContains(response, self.roommate.username)
+        self.assertContains(response, 'header-reminder-dot')
+        self.client.force_login(self.roommate)
+        self.assertNotContains(self.client.get(reverse('expenses:reminders')), 'Roommate joined your household')
 
     def test_foreign_invitation_ids_return_404_and_get_mutations_405(self):
         other=create_household(user=self.owner,name='Other',timezone='UTC')

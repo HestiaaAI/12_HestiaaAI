@@ -37,6 +37,7 @@ def inbox(request):
     ).defer("payload").order_by("-created_at")[:20]
     cutoff = timezone.now() - timezone.timedelta(hours=24)
     invitations = membership.workspace.invitations.none()
+    joined = membership.workspace.invitations.none()
     invitation_nonce = ""
     if membership.role == "OWNER":
         from households.invitation_views import nonce_for
@@ -45,10 +46,16 @@ def inbox(request):
         invitations = membership.workspace.invitations.filter(
             accepted_at__isnull=True, revoked_at__isnull=True,
         ).only("email", "expires_at", "accepted_at", "revoked_at")[:30]
+        joined = membership.issued_invitations.filter(
+            workspace=membership.workspace,
+            accepted_at__gte=timezone.now() - timezone.timedelta(days=7),
+        ).select_related("accepted_by").only(
+            "email", "accepted_at", "accepted_by__username", "accepted_by__first_name", "accepted_by__last_name",
+        )[:30]
     return render(request, "expenses/reminders.html", {
         "workspace": membership.workspace, "actor": membership, "incoming": incoming,
         "reminders": visible_reminders(request.user).filter(bill__workspace=membership.workspace),
-        "payments": payments, "drafts": drafts, "cutoff": cutoff, "invitations": invitations, "invitation_nonce": invitation_nonce,
+        "payments": payments, "drafts": drafts, "cutoff": cutoff, "invitations": invitations, "joined": joined, "invitation_nonce": invitation_nonce,
         "push_ready": bool(getattr(settings, "WEBPUSH_PUBLIC_KEY", "")),
     })
 

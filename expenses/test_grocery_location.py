@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from households.models import Workspace,Membership
+from expenses.models import PurchaseList
 from expenses.purchases import create_item,join_item
 
 class GroceryChecklistLocationTests(TestCase):
@@ -27,3 +28,17 @@ class GroceryChecklistLocationTests(TestCase):
             self.assertContains(response,text)
         self.assertEqual(response.wsgi_request.resolver_match.namespace,'groceries')
         self.assertNotContains(response,'Who starts in the split?')
+
+    def test_selected_roommate_list_appears_in_main_shared_between_card(self):
+        self.client.post(reverse('groceries:list-create', args=[self.home.pk]), {
+            'title': 'Dinner together', 'visibility': 'SELECTED',
+            'readers': [self.b.pk], 'confirm': 'on',
+        })
+        shopping = PurchaseList.objects.get(title='Dinner together')
+        create_item(self.a, 'Pasta', 2, 'household', purchase_list=shopping)
+
+        response = self.client.get(reverse('groceries:shopping', args=[self.home.pk]))
+
+        self.assertContains(response, 'Shared between')
+        self.assertContains(response, 'Pasta')
+        self.assertContains(response, 'Alice + Bea')

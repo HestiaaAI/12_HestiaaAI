@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1400" viewBox="0 0 900 1400">
+  <rect width="900" height="1400" fill="#ece9df"/>
+  <rect x="80" y="45" width="740" height="1310" rx="8" fill="#fffef8" stroke="#d4d0c5" stroke-width="3"/>
+  <g fill="#171717" font-family="Courier New, monospace">
+    <text x="450" y="125" text-anchor="middle" font-size="48" font-weight="700">DEMO 3</text>
+    <text x="450" y="175" text-anchor="middle" font-size="25">PARTY STORE</text>
+    <text x="450" y="214" text-anchor="middle" font-size="22">ANUSHKA BIRTHDAY LIST</text>
+    <text x="450" y="255" text-anchor="middle" font-size="21">DEC 10 2026  4:05 PM</text>
+    <text x="130" y="315" font-size="24">----------------------------------------</text>
+    <text x="135" y="385" font-size="27">BIRTHDAY CAKE   28.00</text>
+    <text x="135" y="450" font-size="27">CANDLES   4.50</text>
+    <text x="135" y="515" font-size="27">PARTY DECORATIONS   12.99</text>
+    <text x="135" y="580" font-size="27">2 X SPARKLING DRINKS   9.98</text>
+    <text x="130" y="665" font-size="24">----------------------------------------</text>
+    <text x="135" y="745" font-size="29">SUBTOTAL   55.47</text>
+    <text x="135" y="805" font-size="29">TAX   3.88</text>
+    <text x="135" y="890" font-size="32">TOTAL:   $ 59.35</text>
+    <text x="450" y="1045" text-anchor="middle" font-size="23">PAID - VISA TEST CARD</text>
+    <text x="450" y="1110" text-anchor="middle" font-size="23">THANK YOU</text>
+    <text x="450" y="1245" text-anchor="middle" font-size="25" font-weight="700">NOT A REAL PURCHASE</text>
+  </g>
+</svg>

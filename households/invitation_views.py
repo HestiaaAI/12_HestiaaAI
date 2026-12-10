@@ -1,6 +1,8 @@
 """Owner invitation controls and explicit, email-verified acceptance."""
 import hashlib
 import secrets
+import base64
+from io import BytesIO
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core import signing
@@ -18,6 +20,18 @@ from .models import HouseholdInvitation
 from .services import InvitationError, issue_invitation, revoke_invitation
 
 NONCE_SALT = 'households.invitation-request'
+
+
+def qr_data_uri(value):
+    """Create a self-contained QR image without sending invitation data away."""
+    import qrcode
+    from qrcode.image.svg import SvgPathImage
+    code = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=2, box_size=8)
+    code.add_data(value)
+    code.make(fit=True)
+    output = BytesIO()
+    code.make_image(image_factory=SvgPathImage).save(output)
+    return 'data:image/svg+xml;base64,' + base64.b64encode(output.getvalue()).decode('ascii')
 
 
 def owner(request):
@@ -68,7 +82,7 @@ def issue_response(request, member, *, form, email):
         return invitation_page(request,member,form=form,status=status,error=str(exc))
     from django.conf import settings
     url=settings.ACCOUNT_PUBLIC_ORIGIN.rstrip('/')+reverse('households:accept-invite',args=[raw_token])
-    return invitation_page(request,member,invite_url=url,issued_invitation=invitation,delivery_status=invitation.delivery_status)
+    return invitation_page(request,member,invite_url=url,invite_qr=qr_data_uri(url),issued_invitation=invitation,delivery_status=invitation.delivery_status)
 
 
 @login_required

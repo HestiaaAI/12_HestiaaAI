@@ -34,3 +34,20 @@ document.addEventListener('submit', async (event) => {
         error.textContent = 'The response could not be loaded. Reload to check the invitation status before trying again.';
     }
 });
+
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-copy-invitation]');
+    if (!button) return;
+    const input = document.getElementById(button.dataset.copyTarget);
+    const status = button.parentElement.querySelector('[data-copy-status]');
+    if (!input) return;
+    try {
+        await navigator.clipboard.writeText(input.value);
+        button.textContent = '✓ Link copied';
+        if (status) status.textContent = 'Invitation link copied to your clipboard.';
+    } catch {
+        input.focus();
+        input.select();
+        if (status) status.textContent = 'Select the highlighted link and copy it.';
+    }
+});

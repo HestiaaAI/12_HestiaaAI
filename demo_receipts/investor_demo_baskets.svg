@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200">
+  <rect width="900" height="1200" fill="#ece9df"/>
+  <rect x="90" y="45" width="720" height="1110" rx="8" fill="#fffef8" stroke="#d4d0c5" stroke-width="3"/>
+  <g fill="#111" font-family="Courier New, monospace">
+    <text x="450" y="125" text-anchor="middle" font-size="44" font-weight="700">BASKET DEMO</text>
+    <text x="450" y="180" text-anchor="middle" font-size="25">HESTIA MARKET</text>
+    <text x="450" y="225" text-anchor="middle" font-size="21">DEC 10 2026</text>
+    <text x="145" y="285" font-size="24">------------------------------------</text>
+    <text x="145" y="365" font-size="30">ROLLED OATS   4.99</text>
+    <text x="145" y="445" font-size="30">AVOCADO OIL   11.99</text>
+    <text x="145" y="525" font-size="30">LEMONS   3.00</text>
+    <text x="145" y="605" font-size="24">------------------------------------</text>
+    <text x="145" y="690" font-size="31">SUBTOTAL   19.98</text>
+    <text x="145" y="755" font-size="31">TAX   0.00</text>
+    <text x="145" y="835" font-size="35">TOTAL   19.98</text>
+    <text x="450" y="955" text-anchor="middle" font-size="23">PAID - TEST CARD</text>
+    <text x="450" y="1065" text-anchor="middle" font-size="24" font-weight="700">NOT A REAL PURCHASE</text>
+  </g>
+</svg>
