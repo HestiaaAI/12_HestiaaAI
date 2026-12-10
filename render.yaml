@@ -4,7 +4,8 @@ services:
     runtime: python
     plan: free
     region: ohio
-    autoDeployTrigger: "off"
+    branch: hestia-render-neon
+    autoDeployTrigger: commit
     buildCommand: pip install -r requirements-render.txt && python manage.py collectstatic --noinput
     startCommand: python manage.py migrate --noinput && gunicorn hestia_config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4
     healthCheckPath: /
